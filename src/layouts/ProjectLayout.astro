@@ -38,7 +38,7 @@ const formattedDate = date.toLocaleDateString('en-US', { year: 'numeric', month:
     </ul>
     {hero && (
       <figure class="project-hero-image">
-        <Image src={hero.src} alt={hero.alt} title={hero.title} width={150} height={150} />
+        <Image src={hero.src} alt={hero.alt} title={hero.title} width={128} height={128} densities={[1, 2]} />
         {hero.caption && <figcaption>{hero.caption}</figcaption>}
       </figure>
     )}
@@ -74,12 +74,13 @@ const formattedDate = date.toLocaleDateString('en-US', { year: 'numeric', month:
     padding-top: 1em;
   }
 
-  /* The project files' link tables are label/value pairs: keep the label column narrow. */
+  /* The project files' link tables have an empty header row and label/value rows:
+     keep the label column narrow. Tables with a real header row are left alone. */
   .e-content :global(table) {
     clear: both;
   }
 
-  .e-content :global(td:first-child) {
+  .e-content :global(thead:not(:has(th:not(:empty))) + tbody td:first-child) {
     width: 1%;
     white-space: nowrap;
     font-weight: bold;
@@ -96,7 +97,7 @@ const formattedDate = date.toLocaleDateString('en-US', { year: 'numeric', month:
       height: 96px;
     }
 
-    .e-content :global(td:first-child) {
+    .e-content :global(thead:not(:has(th:not(:empty))) + tbody td:first-child) {
       white-space: normal;
     }
   }
