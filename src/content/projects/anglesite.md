@@ -2,6 +2,7 @@
 title: Anglesite
 description: An AI-powered webmaster that helps anyone build a website they own — free, open source Agent Skills for Claude Code, Claude Cowork, and any agent on skills.sh.
 date: 2026-05-11T00:00:00.000Z
+now: true
 hero:
   src: ./anglesite-logo.svg
   alt: Anglesite logo, a pair of teal angle brackets split by an amber slash

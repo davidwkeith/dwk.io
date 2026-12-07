@@ -1,4 +1,5 @@
 ---
+import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getCollection } from 'astro:content';
 import { site } from '../data/site';
@@ -6,6 +7,11 @@ import { schema } from '../data/schema';
 import { cv } from '../data/cv';
 
 const projects = (await getCollection('projects')).sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+const now = projects.filter(project => project.data.now);
+const archive = projects.filter(project => !project.data.now);
+
+const monthYear = (date: Date) => date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', timeZone: 'UTC' });
+const year = (date: Date) => date.getUTCFullYear().toString();
 
 const pageSchema = {
   "@context": "https://schema.org",
@@ -15,23 +21,170 @@ const pageSchema = {
 ---
 
 <BaseLayout description="The Cyber Home of DWK" schema={pageSchema}>
-  <div class="h-card">
-    <img class="u-photo" src="/icon-512.png" alt="" width="48" height="48">
-    <a class="p-name u-url u-uid" href={site.url}>{schema.author.name}</a>,
-    <span class="p-note">{cv.headline}</span>
-    · <a href="/posts/">Posts</a>
-    · <a href="/cv/">CV</a>
-  </div>
-  <div class="h-feed">
-    <h2><span class="p-name">Projects</span> by <a class="p-author h-card" href={site.url}>{schema.author.name}</a></h2>
-    <ul>
-      {projects.map(project => (
+  <section class="h-card intro" aria-labelledby="intro-name">
+    <img class="u-photo" src="/icon-512.png" alt="" width="96" height="96">
+    <div>
+      <h2 id="intro-name"><a class="p-name u-url u-uid" href={site.url}>{schema.author.name}</a></h2>
+      <p class="intro-note"><span class="p-note">{cv.headline}</span></p>
+      <p>I build tools that help people own their corner of the original social network: the Internet.</p>
+    </div>
+  </section>
+
+  <section class="h-feed" id="projects" aria-labelledby="projects-heading">
+    <h2 id="projects-heading" class="p-name">Projects</h2>
+    <p class="feed-byline">By <a class="p-author h-card" href={site.url}>{schema.author.name}</a>, newest first.</p>
+
+    <h3>Now</h3>
+    <ul class="now-list">
+      {now.map(project => (
+        <li class="h-entry now-card">
+          {project.data.hero
+            ? <Image class="u-featured" src={project.data.hero.src} alt="" width={64} height={64} />
+            : <span class="now-placeholder" aria-hidden="true">{project.data.title.charAt(0)}</span>}
+          <div>
+            <a class="u-url p-name" href={`/${project.id}/`}>{project.data.title}</a>
+            <time class="dt-published entry-date" datetime={project.data.date.toISOString()}>{monthYear(project.data.date)}</time>
+            {project.data.description && <p class="p-summary">{project.data.description}</p>}
+          </div>
+        </li>
+      ))}
+    </ul>
+
+    <h3>Archive</h3>
+    <ul class="archive-list">
+      {archive.map(project => (
         <li class="h-entry">
+          <time class="dt-published entry-date" datetime={project.data.date.toISOString()}>{year(project.data.date)}</time>
           <a class="u-url p-name" href={`/${project.id}/`}>{project.data.title}</a>
-          · <time class="dt-published" datetime={project.data.date.toISOString()}>{project.data.date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</time>
           {project.data.description && <p class="p-summary">{project.data.description}</p>}
         </li>
       ))}
     </ul>
-  </div>
+  </section>
 </BaseLayout>
+
+<style>
+  .intro {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+
+  .intro .u-photo {
+    flex: none;
+    width: 96px;
+    height: 96px;
+    border: 2px solid var(--border-color);
+    box-shadow: 3px 3px 0 var(--shadow-color);
+  }
+
+  .intro h2 {
+    margin: 0;
+    padding: 0;
+    border-bottom: none;
+    font-size: 1.75rem;
+  }
+
+  .intro p {
+    margin: 0.25rem 0 0;
+  }
+
+  .intro-note {
+    font-weight: bold;
+  }
+
+  .feed-byline {
+    margin: 0.5rem 0 0;
+    font-size: 0.9em;
+  }
+
+  h3 {
+    border-bottom: 1px dashed var(--border-color);
+    margin: 1.5rem 0 0.75rem;
+    font-size: 1.1rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .now-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+    gap: 1rem;
+  }
+
+  .now-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    border: 2px solid var(--border-color);
+    box-shadow: 3px 3px 0 var(--shadow-color);
+  }
+
+  .now-card img,
+  .now-placeholder {
+    flex: none;
+    width: 64px;
+    height: 64px;
+  }
+
+  .now-placeholder {
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--border-color);
+    background-color: var(--header-background);
+    color: var(--header-text);
+    font-size: 2rem;
+    font-weight: bold;
+  }
+
+  .now-card .p-name,
+  .archive-list .p-name {
+    font-weight: bold;
+  }
+
+  .entry-date {
+    display: block;
+    font-size: 0.85em;
+  }
+
+  .now-card .entry-date {
+    margin-top: 0.15rem;
+  }
+
+  .p-summary {
+    margin: 0.35rem 0 0;
+  }
+
+  .archive-list li {
+    padding: 0.75rem 0;
+    border-bottom: 1px dashed var(--border-color);
+  }
+
+  .archive-list li:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  @media (max-width: 40em) {
+    .intro {
+      align-items: flex-start;
+    }
+
+    .intro .u-photo {
+      width: 64px;
+      height: 64px;
+    }
+
+    .intro h2 {
+      font-size: 1.4rem;
+    }
+  }
+</style>
