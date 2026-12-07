@@ -38,7 +38,7 @@ const formattedDate = date.toLocaleDateString('en-US', { year: 'numeric', month:
     </ul>
     {hero && (
       <figure class="project-hero-image">
-        <Image src={hero.src} alt={hero.alt} title={hero.title} width={150} height={150} />
+        <Image src={hero.src} alt={hero.alt} title={hero.title} width={128} height={128} densities={[1, 2]} />
         {hero.caption && <figcaption>{hero.caption}</figcaption>}
       </figure>
     )}
@@ -50,22 +50,55 @@ const formattedDate = date.toLocaleDateString('en-US', { year: 'numeric', month:
 </BaseLayout>
 
 <style>
+  .project-hero-image {
+    float: left;
+    margin: 0.25rem 1.25rem 1rem 0;
+  }
+
   .project-hero-image img {
-    height: 150px;
-    width: 150px;
+    display: block;
+    width: 128px;
+    height: 128px;
+    object-fit: contain;
+    border: 2px solid var(--border-color);
+    box-shadow: 3px 3px 0 var(--shadow-color);
   }
 
   .project-hero-image figcaption {
     font-size: 0.8em;
-    color: #444;
     margin-top: 0.5em;
-  }
-
-  figure {
-    float: left;
+    max-width: 128px;
   }
 
   article {
     padding-top: 1em;
+  }
+
+  /* The project files' link tables have an empty header row and label/value rows:
+     keep the label column narrow. Tables with a real header row are left alone. */
+  .e-content :global(table) {
+    clear: both;
+  }
+
+  .e-content :global(thead:not(:has(th:not(:empty))) + tbody td:first-child) {
+    width: 1%;
+    white-space: nowrap;
+    font-weight: bold;
+  }
+
+  @media (max-width: 40em) {
+    .project-hero-image {
+      float: none;
+      margin: 0 0 1rem;
+    }
+
+    .project-hero-image img {
+      width: 96px;
+      height: 96px;
+    }
+
+    .e-content :global(thead:not(:has(th:not(:empty))) + tbody td:first-child) {
+      white-space: normal;
+    }
   }
 </style>
