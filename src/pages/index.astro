@@ -34,6 +34,7 @@ const pageSchema = {
     <h2 id="projects-heading" class="p-name">Projects</h2>
     <p class="feed-byline">By <a class="p-author h-card" href={site.url}>{schema.author.name}</a>, newest first.</p>
 
+    {now.length > 0 && (<>
     <h3>Now</h3>
     <ul class="now-list">
       {now.map(project => (
@@ -49,7 +50,9 @@ const pageSchema = {
         </li>
       ))}
     </ul>
+    </>)}
 
+    {archive.length > 0 && (<>
     <h3>Archive</h3>
     <ul class="archive-list">
       {archive.map(project => (
@@ -60,6 +63,7 @@ const pageSchema = {
         </li>
       ))}
     </ul>
+    </>)}
   </section>
 </BaseLayout>
 
