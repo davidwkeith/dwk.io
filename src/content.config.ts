@@ -8,6 +8,8 @@ const projects = defineCollection({
     title: z.string(),
     description: z.string().optional(),
     date: z.coerce.date(),
+    // Shown under "Now" on the home page; the rest go in the archive.
+    now: z.boolean().default(false),
     tags: z.array(z.string()).default(['project']),
     hero: z.object({
       src: image(),

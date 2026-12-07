@@ -2,6 +2,7 @@
 title: Specification Literacy
 description: A K–12+ framework for teaching specification literacy — describing problems precisely enough that any interpreter, human or machine, will produce the same result.
 date: 2026-05-11T00:00:00.000Z
+now: true
 schema:
   "@type": CreativeWork
   name: "Specification Literacy: A K–12 Framework for Teaching Precise Thinking Across Subjects and Developmental Stages"

@@ -39,7 +39,7 @@ Personal portfolio/project showcase website.
 - `.astro` files for site chrome, head partials, and reusable UI elements
 - CSS: `src/styles/global.css` for global styles, plus scoped component styles
 
-**Projects** live in `src/content/projects/<name>/` with an `index.md` and assets.
+**Projects** live in `src/content/projects/<name>/` with an `index.md` and assets. `now: true` in a project's frontmatter puts it under **Now** on the home page (cards with the `hero` image as logo); the rest go in the **Archive** list.
 
 **Endpoints:** Static `.ts` files in `src/pages/` generate feeds (`feed.xml`, `feed.json`), `llms.txt`, `robots.txt`, `humans.txt`, and `.well-known/` files (security.txt, did.json, etc.). WebFinger and host-meta are served dynamically by the Worker (see Deploy).
 
