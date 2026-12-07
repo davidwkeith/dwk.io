@@ -24,18 +24,18 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.10",
     "@astrojs/sitemap": "^3.7.4",
-    "@cloudflare/vitest-plugin": "^1.4.6",
+    "@cloudflare/vitest-plugin": "^1.4.12",
     "@dwk/host-meta": "1.0.0-beta.2",
     "@dwk/indieauth": "1.0.0-beta.4",
     "@dwk/log": "1.0.0-beta.1",
     "@dwk/webfinger": "1.0.0-beta.2",
     "@dwk/webmention": "1.0.0-beta.2",
-    "astro": "^7.3.2",
+    "astro": "^7.4.7",
     "cheerio": "^1.2.0",
     "openpgp": "^6.3.0",
     "typescript": "^5.9.3",
     "vitest": "~4.1.0",
-    "wrangler": "^4.149.0"
+    "wrangler": "^4.156.1"
   },
   "dependencies": {
     "@dwk/activitypub": "1.0.0-beta.12",
@@ -44,6 +44,7 @@
     "@dwk/micropub": "1.0.0-beta.8",
     "@dwk/microsub": "1.0.0-beta.5",
     "@dwk/remotestorage": "1.0.0-beta.2",
+    "@dwk/solid-oidc": "1.0.0-beta.2",
     "@dwk/solid-pod": "1.0.0-beta.3",
     "@dwk/vc": "1.0.0-beta.2",
     "@dwk/webauthn": "1.0.0-beta.2",
