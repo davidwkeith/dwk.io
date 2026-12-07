@@ -6,6 +6,7 @@ import { generateSigningJwk, importSigningKey, mintAccessToken, type Jwk } from 
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import * as config from "../worker/config";
+import { signConsent, verifyLoginRequest } from "../worker/login";
 
 const encoder = new TextEncoder();
 
@@ -25,13 +26,13 @@ async function dpopKey() {
   const jwk = { kty, crv, x, y };
   return {
     jkt: await sha256(JSON.stringify({ crv, kty, x, y })),
-    async proof(htm: string, htu: string, token: string) {
+    async proof(htm: string, htu: string, token?: string) {
       const input = `${segment({ typ: "dpop+jwt", alg: "ES256", jwk })}.${segment({
         jti: crypto.randomUUID(),
         htm,
         htu,
         iat: Math.floor(Date.now() / 1000),
-        ath: await sha256(token),
+        ...(token ? { ath: await sha256(token) } : {}),
       })}`;
       const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey, encoder.encode(input));
       return `${input}.${base64url(signature)}`;
@@ -86,25 +87,48 @@ describe("Solid-OIDC provider", () => {
     expect(keys[0]).not.toHaveProperty("d");
   });
 
-  it("sends an authorization request to the owner sign-in", async () => {
-    const url = new URL(config.oidc.authorize);
-    url.search = new URLSearchParams({
+  // Penny's redirect_uri is a bare origin, which @dwk/solid-oidc normalizes to
+  // `https://app.example/`: the login page, the consent, and the token
+  // exchange must all still agree.
+  it.each(["https://app.example/callback", "https://app.example"])("signs in a client whose redirect_uri is %s", async (redirectUri) => {
+    const verifier = "a-pkce-code-verifier-of-at-least-43-characters";
+    const params = {
       response_type: "code",
       client_id: "https://app.example/id",
-      redirect_uri: "https://app.example/callback",
+      redirect_uri: redirectUri,
       scope: "openid webid",
       state: "s",
-      code_challenge: await sha256("verifier"),
+      code_challenge: await sha256(verifier),
       code_challenge_method: "S256",
-    }).toString();
-    const res = await SELF.fetch(url.toString(), { redirect: "manual" });
+    };
+    const res = await SELF.fetch(`${config.oidc.authorize}?${new URLSearchParams(params)}`, { redirect: "manual" });
     expect(res.status).toBe(302);
-    const login = new URL(res.headers.get("location")!);
-    expect(`${login.origin}${login.pathname}`).toBe(config.auth.login);
-    expect(login.searchParams.get("flow")).toBe("solid-oidc");
-    expect(login.searchParams.get("login")).toBeTruthy();
     // A navigation, not a cross-origin fetch: no CORS on the authorize endpoint.
     expect(res.headers.get("access-control-allow-origin")).toBeNull();
+    const loginUrl = new URL(res.headers.get("location")!);
+    expect(`${loginUrl.origin}${loginUrl.pathname}`).toBe(config.auth.login);
+    expect(loginUrl.searchParams.get("flow")).toBe("solid-oidc");
+
+    // The login page accepts the request, and shows the canonical redirect.
+    const login = await verifyLoginRequest(env as never, loginUrl.searchParams);
+    expect(login?.req.redirectUri).toBe(new URL(redirectUri).href);
+
+    // Approving (the page's POST, minus Cloudflare Access) sends the browser back with a consent.
+    const consent = await signConsent(env as never, login!.req, "solid-oidc");
+    const back = await SELF.fetch(`${config.oidc.authorize}?${new URLSearchParams({ ...params, consent })}`, { redirect: "manual" });
+    expect(back.status).toBe(302);
+    const code = new URL(back.headers.get("location")!).searchParams.get("code");
+    expect(code).toBeTruthy();
+
+    // The client exchanges the code with the redirect_uri it sent, as sent.
+    const key = await dpopKey();
+    const token = await SELF.fetch(config.oidc.token, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", dpop: await key.proof("POST", config.oidc.token) },
+      body: new URLSearchParams({ grant_type: "authorization_code", code: code!, redirect_uri: redirectUri, client_id: params.client_id, code_verifier: verifier }).toString(),
+    });
+    expect(token.status, await token.clone().text()).toBe(200);
+    expect(await token.json()).toMatchObject({ token_type: "DPoP" });
   });
 
   it("is named as the issuer in the WebID profile", async () => {

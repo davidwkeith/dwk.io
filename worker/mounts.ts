@@ -24,7 +24,7 @@ import { createWebSub } from "@dwk/websub";
 import { site } from "../src/data/site";
 import * as config from "./config";
 import type { Ctx, Env } from "./env";
-import { handleLogin } from "./login";
+import { handleLogin, normalizeUrl } from "./login";
 import { adminInit, isOwner, webmentionSend } from "./owner";
 import { serveSite } from "./site";
 
@@ -68,6 +68,33 @@ function withCors(handler: Handler): Handler {
     const response = new Response(original.body, original);
     for (const [name, value] of Object.entries(OIDC_CORS)) response.headers.set(name, value);
     return response;
+  };
+}
+
+// @dwk/solid-oidc saves a code under the normalized redirect_uri but compares
+// the token request's raw value against it exactly, so a client whose
+// redirect_uri is a bare origin (`https://app`, saved as `https://app/`) fails
+// the exchange. Normalize the token request the same way. Bodies without a
+// small declared length pass through untouched for the package's capped read.
+const TOKEN_FORM_MAX_BYTES = 16 * 1024;
+
+function normalizingTokenRedirect(handler: Handler): Handler {
+  return async (request, env, ctx) => {
+    const length = Number(request.headers.get("content-length"));
+    if (
+      request.method !== "POST" ||
+      new URL(request.url).pathname !== authPath(oidc.token) ||
+      !request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded") ||
+      !(length > 0 && length <= TOKEN_FORM_MAX_BYTES)
+    ) {
+      return handler(request, env, ctx);
+    }
+    const form = new URLSearchParams(await request.text());
+    const redirectUri = form.get("redirect_uri");
+    if (redirectUri) form.set("redirect_uri", normalizeUrl(redirectUri));
+    const headers = new Headers(request.headers);
+    headers.delete("content-length");
+    return handler(new Request(request.url, { method: "POST", headers, body: form.toString() }), env, ctx);
   };
 }
 
@@ -138,7 +165,7 @@ export const mounts: readonly Mount[] = [
   {
     name: "@dwk/solid-oidc",
     matches: exact(...[oidc.discovery, oidc.jwks, oidc.authorize, oidc.token].map(authPath)),
-    create: (env) => withCors(createSolidOidc(config.solidOidc(env))),
+    create: (env) => withCors(normalizingTokenRedirect(createSolidOidc(config.solidOidc(env)))),
     // The owner sign-in signs its consent tokens with this.
     requires: SIGNING,
   },
