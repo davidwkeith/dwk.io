@@ -81,14 +81,19 @@ export function signLoginRequest(env: LoginEnv, req: GrantRequest, flow: Flow) {
   return signToken(env.TOKEN_SIGNING_KEY, "dwk-login", grantFields(req, flow), LOGIN_TTL_SECONDS);
 }
 
+export function signConsent(env: LoginEnv, req: GrantRequest, flow: Flow) {
+  return signToken(env.TOKEN_SIGNING_KEY, "dwk-consent", grantFields(req, flow));
+}
+
 export function verifyConsent(env: LoginEnv, token: string, req: GrantRequest, flow: Flow) {
   return verifyToken(env.TOKEN_SIGNING_KEY, "dwk-consent", token, grantFields(req, flow));
 }
 
-/** Whether `params` is a login request an `approveAuthorization` hook signed. */
-export function verifyLoginRequest(env: LoginEnv, params: URLSearchParams) {
+/** The login request in `params`, if an `approveAuthorization` hook signed it. */
+export async function verifyLoginRequest(env: LoginEnv, params: URLSearchParams) {
   const flow = flowFromQuery(params);
-  return verifyToken(env.TOKEN_SIGNING_KEY, "dwk-login", params.get("login") ?? "", grantFields(requestFromQuery(params, flow), flow));
+  const req = requestFromQuery(params, flow);
+  return (await verifyToken(env.TOKEN_SIGNING_KEY, "dwk-login", params.get("login") ?? "", grantFields(req, flow))) ? { flow, req } : null;
 }
 
 function flowFromQuery(params: URLSearchParams): Flow {
@@ -96,15 +101,27 @@ function flowFromQuery(params: URLSearchParams): Flow {
   return FLOWS.find((f) => f === flow) ?? "indieauth";
 }
 
+/** WHATWG serialization, as `@dwk/solid-oidc` passes it on; unparseable input unchanged. */
+export function normalizeUrl(value: string) {
+  try {
+    return new URL(value).href;
+  } catch {
+    return value;
+  }
+}
+
 // Mirrors how each server parses the request, so the fields signed here match
 // what its approval hook sees when the browser comes back. The Mastodon app
 // flow has no PKCE challenge or resource indicators in its validated request,
-// and the Solid-OIDC one no resource indicators.
+// and the Solid-OIDC one no resource indicators. @dwk/solid-oidc hands its hook
+// redirect_uri normalized (`https://app` → `https://app/`), and redirects to
+// that form, so the consent page shows and verifies the canonical URL (not a
+// homograph or a `\@` lookalike). @dwk/mastodon-api passes it on raw.
 function requestFromQuery(params: URLSearchParams, flow: Flow): GrantRequest {
   const indieauth = flow === "indieauth";
   return {
     clientId: params.get("client_id") ?? "",
-    redirectUri: params.get("redirect_uri") ?? "",
+    redirectUri: flow === "solid-oidc" ? normalizeUrl(params.get("redirect_uri") ?? "") : (params.get("redirect_uri") ?? ""),
     state: params.get("state") ?? "",
     codeChallenge: flow === "mastodon" ? "" : (params.get("code_challenge") ?? ""),
     scopes: (params.get("scope") ?? "").split(/\s+/).filter(Boolean),
@@ -200,11 +217,11 @@ export async function handleLogin(request: Request, env: LoginEnv, owner: Owner,
   if (request.method === "GET") {
     const query = new URL(request.url).search.slice(1);
     const params = new URLSearchParams(query);
-    const flow = flowFromQuery(params);
-    const req = requestFromQuery(params, flow);
-    if (!(await verifyLoginRequest(env, params))) {
+    const login = await verifyLoginRequest(env, params);
+    if (!login) {
       return page("Expired", "<h1>This request expired or is invalid</h1><p>Start the sign-in again from the app.</p>", 400, "'none'");
     }
+    const { flow, req } = login;
     const redirectOrigin = new URL(req.redirectUri).origin;
     const formToken = await signToken(env.TOKEN_SIGNING_KEY, "dwk-login-form", [query]);
     const scopes = req.scopes.length
@@ -252,6 +269,6 @@ export async function handleLogin(request: Request, env: LoginEnv, owner: Owner,
 
   params.delete("login");
   params.delete("flow");
-  params.set("consent", await signToken(env.TOKEN_SIGNING_KEY, "dwk-consent", grantFields(req, flow)));
+  params.set("consent", await signConsent(env, req, flow));
   return Response.redirect(`${authorizeUrls[flow]}?${params}`, 303);
 }

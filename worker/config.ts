@@ -249,10 +249,7 @@ export function mastodonApi(env: Env): Omit<MastodonApiConfig, "backend"> {
       const url = new URL(httpRequest.url);
       const grant: GrantRequest = {
         clientId: req.clientId,
-        // The package hands over redirect_uri normalized (`https://app` →
-        // `https://app/`); the login page reads it raw from the query, so sign
-        // what the browser carries.
-        redirectUri: url.searchParams.get("redirect_uri") ?? req.redirectUri,
+        redirectUri: req.redirectUri,
         state: req.state ?? "",
         codeChallenge: "",
         scopes: req.scopes,
@@ -280,10 +277,7 @@ export function solidOidc(env: Env): SolidOidcConfig {
       const url = new URL(httpRequest.url);
       const grant: GrantRequest = {
         clientId: req.clientId,
-        // The package hands over redirect_uri normalized (`https://app` →
-        // `https://app/`); the login page reads it raw from the query, so sign
-        // what the browser carries.
-        redirectUri: url.searchParams.get("redirect_uri") ?? req.redirectUri,
+        redirectUri: req.redirectUri,
         state: req.state ?? "",
         codeChallenge: req.codeChallenge,
         scopes: req.scope.split(/\s+/).filter(Boolean),
