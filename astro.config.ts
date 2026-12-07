@@ -10,6 +10,10 @@ export default defineConfig({
     // CSP style-src is 'self' only, so never inline small stylesheets as <style>.
     inlineStylesheets: 'never',
   },
+  markdown: {
+    // Shiki writes inline style="…" attributes, which the CSP blocks; global.css styles <pre>/<code>.
+    syntaxHighlight: false,
+  },
   integrations: [
     // The Worker renders posts into /post-shell/; it isn't a page of its own.
     // It serves the posts' own sitemap (worker/site.ts), listed in the index here.

@@ -15,19 +15,22 @@ schema:
   codeRepository: https://github.com/Anglesite/anglesite
 ---
 
-An AI-powered webmaster that helps anyone build a real website they own, control, and can take anywhere. Free, open source [Agent Skills][agentskills] — no subscriptions, no lock-in. Install them as a plugin for Claude Code and Claude Cowork, or add them to any agent that [skills.sh][skills] supports (Codex, Cursor, and more):
+An AI-powered webmaster that helps anyone build a real website they own, control, and can take anywhere. Free, open source [Agent Skills][agentskills] — no subscriptions, no lock-in. Install them as a [plugin for Claude Code and Claude Cowork][install], or add them to any agent that [skills.sh][skills] supports (Codex, Cursor, and more):
 
 ```sh
 npx skills add Anglesite/agent-skills
 ```
 
-|          |                                |
-|----------|--------------------------------|
-| Website  | [Anglesite][website]           |
-| Source   | [GitHub][source]               |
-| Skills   | [skills.sh][skills]            |
+|               |                           |
+|---------------|---------------------------|
+| Website       | [Anglesite][website]      |
+| Source        | [GitHub][source]          |
+| Skills source | [GitHub][skills-source]   |
+| Skills        | [skills.sh][skills]       |
 
 [website]: https://anglesite.dwk.io
 [source]: https://github.com/Anglesite/anglesite
+[skills-source]: https://github.com/Anglesite/anglesite-skills
+[install]: https://github.com/Anglesite/anglesite-skills#install
 [skills]: https://skills.sh/anglesite/agent-skills
 [agentskills]: https://agentskills.io
