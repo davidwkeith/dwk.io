@@ -85,6 +85,12 @@ export function verifyConsent(env: LoginEnv, token: string, req: GrantRequest, f
   return verifyToken(env.TOKEN_SIGNING_KEY, "dwk-consent", token, grantFields(req, flow));
 }
 
+/** Whether `params` is a login request an `approveAuthorization` hook signed. */
+export function verifyLoginRequest(env: LoginEnv, params: URLSearchParams) {
+  const flow = flowFromQuery(params);
+  return verifyToken(env.TOKEN_SIGNING_KEY, "dwk-login", params.get("login") ?? "", grantFields(requestFromQuery(params, flow), flow));
+}
+
 function flowFromQuery(params: URLSearchParams): Flow {
   const flow = params.get("flow");
   return FLOWS.find((f) => f === flow) ?? "indieauth";
@@ -196,7 +202,7 @@ export async function handleLogin(request: Request, env: LoginEnv, owner: Owner,
     const params = new URLSearchParams(query);
     const flow = flowFromQuery(params);
     const req = requestFromQuery(params, flow);
-    if (!(await verifyToken(env.TOKEN_SIGNING_KEY, "dwk-login", params.get("login") ?? "", grantFields(req, flow)))) {
+    if (!(await verifyLoginRequest(env, params))) {
       return page("Expired", "<h1>This request expired or is invalid</h1><p>Start the sign-in again from the app.</p>", 400, "'none'");
     }
     const redirectOrigin = new URL(req.redirectUri).origin;

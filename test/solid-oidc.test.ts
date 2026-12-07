@@ -6,6 +6,7 @@ import { generateSigningJwk, importSigningKey, mintAccessToken, type Jwk } from 
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import * as config from "../worker/config";
+import { verifyLoginRequest } from "../worker/login";
 
 const encoder = new TextEncoder();
 
@@ -86,12 +87,12 @@ describe("Solid-OIDC provider", () => {
     expect(keys[0]).not.toHaveProperty("d");
   });
 
-  it("sends an authorization request to the owner sign-in", async () => {
+  it.each(["https://app.example/callback", "https://app.example"])("sends an authorization request for %s to the owner sign-in", async (redirectUri) => {
     const url = new URL(config.oidc.authorize);
     url.search = new URLSearchParams({
       response_type: "code",
       client_id: "https://app.example/id",
-      redirect_uri: "https://app.example/callback",
+      redirect_uri: redirectUri,
       scope: "openid webid",
       state: "s",
       code_challenge: await sha256("verifier"),
@@ -102,7 +103,9 @@ describe("Solid-OIDC provider", () => {
     const login = new URL(res.headers.get("location")!);
     expect(`${login.origin}${login.pathname}`).toBe(config.auth.login);
     expect(login.searchParams.get("flow")).toBe("solid-oidc");
-    expect(login.searchParams.get("login")).toBeTruthy();
+    // The login page accepts what the hook signed, even for a redirect_uri the
+    // package normalizes (a bare origin gains a trailing slash).
+    expect(await verifyLoginRequest(env as never, login.searchParams)).toBe(true);
     // A navigation, not a cross-origin fetch: no CORS on the authorize endpoint.
     expect(res.headers.get("access-control-allow-origin")).toBeNull();
   });
