@@ -97,4 +97,15 @@ import { schema } from '../data/schema';
       height: 28px;
     }
   }
+
+  /* The narrowest phones (320 px): no gap and less padding keep one row (309.6 px). */
+  @media (max-width: 22.5rem) {
+    ul {
+      gap: 0;
+    }
+
+    ul > li > a {
+      padding: 0.2rem;
+    }
+  }
 </style>
