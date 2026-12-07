@@ -86,6 +86,7 @@ All D1 bindings point at the one `dwk-indieauth` database (the free-plan databas
 | `OWNER_TOKEN` | `/admin/init`, `/webmention/send`, pod and remoteStorage writes, `/dav-credentials`, WebAuthn registration, VC issuance | random; keep it, it is the owner's bearer |
 | `INTROSPECTION_TOKEN` | the bearer resource servers send to `/auth/introspect` (IndieAuth §6.1); unset, the endpoint isn't served or advertised | random; give it to the resource server |
 | `ACTIVITYPUB_PUBLIC_KEY_PEM`, `ACTIVITYPUB_PRIVATE_KEY_PEM` | the actor's signatures (the public half is published in the actor document) | RSA 2048 PEMs |
+| `ACTIVITYPUB_INTEGRITY_KEY` | FEP-8b32 `eddsa-jcs-2022` proofs on the actor's deliveries; the public half is published as the actor's `#ed25519-key` `Multikey`. Unset, deliveries carry only the HTTP signature | Ed25519 private JWK |
 | `ACTIVITYPUB_PUBLISH_TOKEN` | `POST /users/dwk/outbox` and `/publish`; also turns on Micropub → fediverse syndication | random; keep it |
 | `ATPROTO_PASSWORD`, `ATPROTO_JWT_SECRET` | `com.atproto.server.createSession` (identifier `dwk.io`) and its JWTs | random; keep the password |
 | `VC_SIGNING_KEY` | signs credentials and status lists as `did:web:dwk.io#key-0` | P-256 private JWK |
@@ -119,6 +120,11 @@ openssl pkey -in ap.pem -pubout -out ap.pub.pem
 npx wrangler secret put ACTIVITYPUB_PUBLIC_KEY_PEM < ap.pub.pem
 npx wrangler secret put ACTIVITYPUB_PRIVATE_KEY_PEM < ap.pem
 rm ap.pem ap.pub.pem
+
+# ActivityPub FEP-8b32 integrity key (optional).
+node -e "crypto.subtle.generateKey({name:'Ed25519'},true,['sign']).then(async k=>process.stdout.write(JSON.stringify(await crypto.subtle.exportKey('jwk',k.privateKey))))" > ap-integrity.jwk
+npx wrangler secret put ACTIVITYPUB_INTEGRITY_KEY < ap-integrity.jwk
+rm ap-integrity.jwk
 
 # VC issuer key.
 node -e "crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']).then(async k=>process.stdout.write(JSON.stringify(await crypto.subtle.exportKey('jwk',k.privateKey))))" > vc.jwk

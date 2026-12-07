@@ -225,6 +225,8 @@ export function activitypub(env: Env): ActivityPubConfig {
     },
     publicKeyPem: requireSecret(env, "ACTIVITYPUB_PUBLIC_KEY_PEM"),
     privateKeyPem: env.ACTIVITYPUB_PRIVATE_KEY_PEM,
+    // FEP-8b32: deliveries also carry an eddsa-jcs-2022 proof, verifiable after forwarding.
+    ...(env.ACTIVITYPUB_INTEGRITY_KEY ? { integrityKey: JSON.parse(env.ACTIVITYPUB_INTEGRITY_KEY) as JsonWebKey } : {}),
     publishToken: env.ACTIVITYPUB_PUBLISH_TOKEN,
     logger,
   };

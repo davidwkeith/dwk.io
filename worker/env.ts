@@ -64,6 +64,8 @@ export interface Env
   /** ActivityPub actor keypair (PEM; the private half signs deliveries). */
   readonly ACTIVITYPUB_PUBLIC_KEY_PEM?: string;
   readonly ACTIVITYPUB_PRIVATE_KEY_PEM?: string;
+  /** Ed25519 private JWK (JSON): FEP-8b32 integrity proofs on the actor's deliveries; unset, deliveries carry only the HTTP signature. */
+  readonly ACTIVITYPUB_INTEGRITY_KEY?: string;
   /** Bearer for the actor's owner publish endpoints; also wires Micropub → fediverse syndication. */
   readonly ACTIVITYPUB_PUBLISH_TOKEN?: string;
   /** AT Protocol session credentials. */
