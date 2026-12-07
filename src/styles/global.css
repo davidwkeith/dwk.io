@@ -1,9 +1,5 @@
-/**
- * This the the global CSS file.
- * 
- * With WebC you can add <style> tags to any template and have them scoped
- * This is for more global styles.
- * 
+/*
+ * Global styles. Components and layouts add their own scoped <style>.
  */
 
 .skip-link {
@@ -131,7 +127,8 @@ a[href]:active {
 main {
     padding: 1rem;
     border: 2px dashed var(--border-color);
-    margin: 1rem;
+    /* Same left and right edges as the header */
+    margin: 1rem 0;
 }
 
 main :first-child {
@@ -304,7 +301,8 @@ h1, h2, h3, h4, h5, h6 {
         padding: 0.5em 0.6em;
     }
     main {
-        margin: 1rem;
+        margin: 0.5rem;
+        padding: 0.75rem;
     }
 }
 
