@@ -7,4 +7,9 @@ declare module "cloudflare:test" {
   export const env: import("../worker/env").Env;
   /** The Worker's default export, for integration tests. */
   export const SELF: { fetch(input: string | Request, init?: RequestInit): Promise<Response> };
+  /** Run code inside a Durable Object instance, with its storage. */
+  export function runInDurableObject<R>(
+    stub: unknown,
+    callback: (instance: unknown, state: { storage: { sql: { exec(query: string, ...bindings: unknown[]): unknown } } }) => R | Promise<R>,
+  ): Promise<R>;
 }

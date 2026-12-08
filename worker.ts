@@ -10,6 +10,7 @@ import * as config from "./worker/config";
 import type { Ctx, Env } from "./worker/env";
 import { dispatch, findMount, siteFetch } from "./worker/mounts";
 import { sendPostWebmentions } from "./worker/outbox";
+import { backfeedFediverse } from "./worker/backfeed";
 import { publishChangedTopics } from "./worker/publish";
 import { serveSite } from "./worker/site";
 import { formResult, isFormSubmission } from "./worker/webmentions";
@@ -123,6 +124,8 @@ export default {
       "websub publish": () => publishChangedTopics(env),
       // Send (or retract) webmentions for new, edited, and deleted posts.
       "webmention send": () => sendPostWebmentions(env),
+      // Show fediverse replies, likes and boosts on the posts they answer.
+      "fediverse backfeed": () => backfeedFediverse(env),
     };
     // Each job runs to completion whatever the other does; a failure is
     // logged, then rethrown so the invocation still reports it.

@@ -38,9 +38,10 @@
     "wrangler": "^4.156.1"
   },
   "dependencies": {
-    "@dwk/activitypub": "1.0.0-beta.13",
+    "@dwk/activitypub": "1.0.0-beta.14",
     "@dwk/atproto-pds": "1.0.0-beta.3",
     "@dwk/mastodon-api": "1.0.0-beta.3",
+    "@dwk/mf2": "1.0.0-beta.1",
     "@dwk/micropub": "1.0.0-beta.8",
     "@dwk/microsub": "1.0.0-beta.6",
     "@dwk/remotestorage": "1.0.0-beta.4",
