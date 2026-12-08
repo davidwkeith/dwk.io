@@ -5,8 +5,8 @@
 import { createIndieAuthStore, signAccessToken } from "@dwk/indieauth";
 import { createMicropub, createMicropubStore, FEDIVERSE_TARGET_UID } from "@dwk/micropub";
 import { env, runInDurableObject } from "cloudflare:test";
-import { beforeEach, expect, it } from "vitest";
-import { backfeedFediverse } from "../worker/backfeed";
+import { beforeEach, expect, it, vi } from "vitest";
+import { backfeedFediverse, MAX_CHANGES_PER_RUN } from "../worker/backfeed";
 import * as config from "../worker/config";
 import type { Ctx, Env } from "../worker/env";
 import { siteFetch } from "../worker/mounts";
@@ -46,7 +46,8 @@ beforeEach(async () => {
   await createMicropubStore(env).init();
 });
 
-it("shows fediverse replies and likes on the syndicated post, and drops withdrawn ones", async () => {
+/** A post syndicated to the fediverse, and its Note's IRI. */
+async function syndicatedPost() {
   const apEnv = await actorEnv();
   const pending: Promise<unknown>[] = [];
   const ctx = { waitUntil: (p: Promise<unknown>) => pending.push(p), passThroughOnException() {} } as unknown as Ctx;
@@ -62,8 +63,28 @@ it("shows fediverse replies and likes on the syndicated post, and drops withdraw
   await Promise.all(pending);
   const permalink = res.headers.get("location")!;
   const [note] = (await createMicropubStore(apEnv).getPost(permalink))!.properties.syndication as string[];
-
   const stub = apEnv.ACTOR.get(apEnv.ACTOR.idFromName(config.actorIri));
+  return { apEnv, permalink, note: note!, stub };
+}
+
+/** Likes of `note` written into the actor's inbox, as its inbox handler stores them. */
+async function like(stub: Parameters<typeof runInDurableObject>[0], note: string, ids: readonly string[]) {
+  await runInDurableObject(stub, (_i, state) => {
+    for (const id of ids) {
+      state.storage.sql.exec(
+        `INSERT INTO inbox (id, json, received_at, type, target) VALUES (?, ?, ?, ?, ?)`,
+        id,
+        JSON.stringify({ id, type: "Like", actor: BOB, object: note }),
+        Date.now(),
+        "Like",
+        note,
+      );
+    }
+  });
+}
+
+it("shows fediverse replies and likes on the syndicated post, and drops withdrawn ones", async () => {
+  const { apEnv, permalink, note, stub } = await syndicatedPost();
   await runInDurableObject(stub, (_i, state) => {
     const sql = state.storage.sql;
     sql.exec(
@@ -119,6 +140,36 @@ it("shows fediverse replies and likes on the syndicated post, and drops withdraw
   // Running again changes nothing.
   await backfeedFediverse(apEnv);
   expect(await (await siteFetch(apEnv)(permalink)).text()).toContain("Replies (1)");
+});
+
+it("files only http(s) sources, a bounded number per run, and writes nothing when unchanged", async () => {
+  const { apEnv, permalink, note, stub } = await syndicatedPost();
+  // A peer's id that isn't a web URL is never put on the page.
+  await like(stub, note, ["urn:uuid:not-a-page"]);
+  const ids = Array.from({ length: MAX_CHANGES_PER_RUN + 2 }, (_, n) => `https://other.example/likes/${n}`);
+  await like(stub, note, ids);
+
+  await backfeedFediverse(apEnv);
+  expect(await (await siteFetch(apEnv)(permalink)).text()).toContain(`Likes (${MAX_CHANGES_PER_RUN})`);
+  await backfeedFediverse(apEnv);
+  const html = await (await siteFetch(apEnv)(permalink)).text();
+  expect(html).toContain(`Likes (${ids.length})`);
+  expect(html).not.toContain("urn:uuid");
+
+  const prepare = vi.spyOn(apEnv.WEBMENTION_INBOX!, "prepare");
+  await backfeedFediverse(apEnv);
+  // The table check and the one read of what was filed: no writes.
+  expect(prepare).toHaveBeenCalledTimes(2);
+});
+
+it("keeps mentions the snapshot may have cut off", async () => {
+  const { apEnv, permalink, note, stub } = await syndicatedPost();
+  await like(stub, note, ["https://other.example/likes/old"]);
+  await backfeedFediverse(apEnv);
+  // A thousand newer likes fill the snapshot, so the old one is no longer in it.
+  await like(stub, note, Array.from({ length: 1000 }, (_, n) => `https://other.example/likes/new-${n}`));
+  await backfeedFediverse(apEnv);
+  expect(await (await siteFetch(apEnv)(permalink)).text()).toContain(`Likes (${MAX_CHANGES_PER_RUN + 1})`);
 });
 
 it("does nothing without the actor's keys", async () => {
