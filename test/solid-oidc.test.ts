@@ -164,6 +164,12 @@ describe("Solid CORS", () => {
     expect(pod.headers.get("access-control-allow-origin")).toBe(origin);
     expect(pod.headers.get("access-control-expose-headers")).toContain("WWW-Authenticate");
   });
+
+  it("varies on Origin even when the request has none", async () => {
+    const card = await SELF.fetch("https://dwk.io/profile/card");
+    expect(card.headers.get("access-control-allow-origin")).toBeNull();
+    expect(card.headers.get("vary")).toContain("Origin");
+  });
 });
 
 describe("the pod trusts the provider", () => {

@@ -83,7 +83,14 @@ const SOLID_CORS_EXPOSE = [
 function withSolidCors(handler: Handler): Handler {
   return async (request, env, ctx) => {
     const origin = request.headers.get("origin");
-    if (!origin) return handler(request, env, ctx);
+    if (!origin) {
+      // The CORS headers depend on Origin, so a copy cached without them must
+      // not be served to a request that has one.
+      const original = await handler(request, env, ctx);
+      const response = new Response(original.body, original);
+      response.headers.append("Vary", "Origin");
+      return response;
+    }
     const cors: Record<string, string> = {
       "Access-Control-Allow-Origin": origin,
       "Access-Control-Allow-Credentials": "true",
