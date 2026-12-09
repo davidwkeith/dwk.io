@@ -71,10 +71,51 @@ function withCors(handler: Handler): Handler {
   };
 }
 
+// Browser Solid apps (Penny, Mashlib) read the WebID and the pod cross-origin,
+// with Authorization and DPoP headers. Per the Solid Protocol (§8.1) the
+// server echoes the request's Origin and exposes the headers apps read. No
+// cookie authenticates these paths, so allowing credentials grants nothing.
+const SOLID_CORS_EXPOSE = [
+  "Accept-Patch", "Accept-Post", "Accept-Put", "Allow", "Content-Location", "ETag", "Last-Modified",
+  "Link", "Location", "Updates-Via", "Vary", "WAC-Allow", "WWW-Authenticate",
+].join(", ");
+
+function withSolidCors(handler: Handler): Handler {
+  return async (request, env, ctx) => {
+    const origin = request.headers.get("origin");
+    if (!origin) return handler(request, env, ctx);
+    const cors: Record<string, string> = {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Expose-Headers": SOLID_CORS_EXPOSE,
+      Vary: "Origin",
+    };
+    if (request.method === "OPTIONS" && request.headers.has("access-control-request-method")) {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          ...cors,
+          "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS, POST, PUT, PATCH, DELETE",
+          "Access-Control-Allow-Headers": request.headers.get("access-control-request-headers") ?? "",
+          "Access-Control-Max-Age": "86400",
+        },
+      });
+    }
+    const original = await handler(request, env, ctx);
+    const response = new Response(original.body, original);
+    for (const [name, value] of Object.entries(cors)) {
+      if (name === "Vary") response.headers.append(name, value);
+      else response.headers.set(name, value);
+    }
+    return response;
+  };
+}
+
 /** The WebID profile document for the owner of the Solid pods. */
 function profileCard() {
   return `@prefix foaf: <http://xmlns.com/foaf/0.1/> .
 @prefix solid: <http://www.w3.org/ns/solid/terms#> .
+@prefix pim: <http://www.w3.org/ns/pim/space#> .
 
 <${site.url}/profile/card>
     a foaf:PersonalProfileDocument ;
@@ -84,7 +125,8 @@ function profileCard() {
     a foaf:Person ;
     foaf:name "${site.title}" ;
     foaf:homepage <${config.me}> ;
-    solid:oidcIssuer <${config.oidc.issuer}> .
+    solid:oidcIssuer <${config.oidc.issuer}> ;
+    pim:storage <${site.url}/pod/> .
 `;
 }
 
@@ -184,7 +226,7 @@ export const mounts: readonly Mount[] = [
     create: (env) => {
       const ownerPod = createSolidPod(config.solidPod(env));
       const oidcPod = createSolidPod(config.solidPodOidc(siteFetch(env)));
-      return async (request, env, ctx) => ((await isOwner(env, request)) ? ownerPod : oidcPod)(request, env, ctx);
+      return withSolidCors(async (request, env, ctx) => ((await isOwner(env, request)) ? ownerPod : oidcPod)(request, env, ctx));
     },
   },
   { name: "@dwk/webdav (pod door)", matches: prefix("/dav"), create: (env) => createSolidPodWebdav(config.davPod(env)) },
@@ -201,10 +243,10 @@ export const mounts: readonly Mount[] = [
   {
     name: "identity documents",
     matches: exact("/profile/card", "/webmention-qa-source"),
-    create: () => async (request) =>
+    create: () => withSolidCors(async (request) =>
       new URL(request.url).pathname === "/profile/card"
         ? new Response(profileCard(), { headers: { "content-type": "text/turtle; charset=utf-8" } })
-        : new Response(webmentionQaSource(), { headers: { "content-type": "text/html; charset=utf-8" } }),
+        : new Response(webmentionQaSource(), { headers: { "content-type": "text/html; charset=utf-8" } })),
   },
 ];
 

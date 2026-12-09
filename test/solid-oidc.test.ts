@@ -131,12 +131,38 @@ describe("Solid-OIDC provider", () => {
     expect(await token.json()).toMatchObject({ token_type: "DPoP" });
   });
 
-  it("is named as the issuer in the WebID profile", async () => {
-    expect(await (await SELF.fetch("https://dwk.io/profile/card")).text()).toContain("solid:oidcIssuer <https://dwk.io>");
+  it("is named as the issuer in the WebID profile, which names the pod", async () => {
+    const card = await (await SELF.fetch("https://dwk.io/profile/card")).text();
+    expect(card).toContain("solid:oidcIssuer <https://dwk.io>");
+    expect(card).toContain("pim:storage <https://dwk.io/pod/>");
   });
 
   it("is not configured without its signing key", () => {
     expect(() => config.solidOidc({ ...env, OIDC_SIGNING_KEY: undefined })).toThrow(config.NotConfiguredError);
+  });
+});
+
+// Browser Solid apps (Penny) fetch the WebID and the pod cross-origin.
+describe("Solid CORS", () => {
+  const origin = "https://penny.example";
+
+  it.each(["https://dwk.io/profile/card", "https://dwk.io/pod/"])("answers the preflight for %s", async (url) => {
+    const res = await SELF.fetch(url, {
+      method: "OPTIONS",
+      headers: { origin, "access-control-request-method": "GET", "access-control-request-headers": "authorization,dpop" },
+    });
+    expect(res.status).toBe(204);
+    expect(res.headers.get("access-control-allow-origin")).toBe(origin);
+    expect(res.headers.get("access-control-allow-headers")).toBe("authorization,dpop");
+  });
+
+  it("lets the app read the WebID and the pod's responses", async () => {
+    const card = await SELF.fetch("https://dwk.io/profile/card", { headers: { origin } });
+    expect(card.headers.get("access-control-allow-origin")).toBe(origin);
+    // Even a 401, so the app can read WWW-Authenticate.
+    const pod = await SELF.fetch("https://dwk.io/pod/", { headers: { origin } });
+    expect(pod.headers.get("access-control-allow-origin")).toBe(origin);
+    expect(pod.headers.get("access-control-expose-headers")).toContain("WWW-Authenticate");
   });
 });
 
@@ -147,9 +173,9 @@ describe("the pod trusts the provider", () => {
     const url = `https://dwk.io/pod/oidc-${crypto.randomUUID()}.txt`;
     const res = await put(url, token, key);
     expect(res.status, await res.clone().text()).toBeLessThan(300);
-    expect(await (await SELF.fetch(url, { headers: { authorization: `DPoP ${token}`, dpop: await key.proof("GET", url, token) } })).text()).toBe(
-      "hello from Solid-OIDC",
-    );
+    const read = await SELF.fetch(url, { headers: { origin: "https://app.example", authorization: `DPoP ${token}`, dpop: await key.proof("GET", url, token) } });
+    expect(read.headers.get("access-control-allow-origin")).toBe("https://app.example");
+    expect(await read.text()).toBe("hello from Solid-OIDC");
   });
 
   it("refuses a token signed by any other key", async () => {
