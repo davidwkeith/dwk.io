@@ -144,6 +144,12 @@ describe("sitemap and llms.txt", () => {
     expect(index).toContain("<loc>https://dwk.io/sitemap-posts.xml</loc>");
   });
 
+  it("redirects /sitemap.xml to the index", async () => {
+    const res = await get("/sitemap.xml");
+    expect(res.status).toBe(301);
+    expect(new URL(res.headers.get("location")!, "https://dwk.io").pathname).toBe("/sitemap-index.xml");
+  });
+
   it("maps the posts index and every listed post, with lastmod", async () => {
     const res = await get("/sitemap-posts.xml");
     expect(res.headers.get("content-type")).toBe("application/xml; charset=utf-8");

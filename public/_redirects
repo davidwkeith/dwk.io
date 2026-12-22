@@ -1,3 +1,4 @@
 /security.txt /.well-known/security.txt 301
+/sitemap.xml /sitemap-index.xml 301
 /.well-known/avatar /icon-512.png 302
 # www -> apex is handled in worker.js (absolute URLs aren't allowed here)
