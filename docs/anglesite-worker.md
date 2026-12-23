@@ -18,6 +18,7 @@ same format, and the move is about addresses, names and missing parts.
 | The actor's address | `/users/dwk` | The same as above. Mastodon does not move followers without a new `Move` | The same setting |
 | Deliveries from other servers | `/inbox`, the shared inbox that the actor's document names | The template uses `/inbox` for messages from visitors, and has no shared inbox. Servers keep the old address for some time | The template must accept ActivityPub deliveries at `/inbox` |
 | The signing key | `ACTIVITYPUB_PRIVATE_KEY_PEM` and `ACTIVITYPUB_PUBLIC_KEY_PEM`. Cloudflare does not show the value of a secret | The template reads `AP_PRIVATE_KEY` and `AP_PUBLIC_KEY`, and the app makes its own pair | Step 2 passes the present key under the new names. Step 3 changes to the app's key: see below |
+| The second key, for [proofs on deliveries](https://codeberg.org/fediverse/fep/src/branch/main/fep/8b32/fep-8b32.md) | `ACTIVITYPUB_INTEGRITY_KEY`, shown as `#ed25519-key` in the actor's document | The template does not use one, so the key and the proofs stop. Followers stay, because deliveries keep the HTTP signature | Add it to the template in step 1. If that is not done, step 2 drops it, and DWK must agree first |
 | Webmentions, posts, IndieAuth tokens, Microsub channels | The D1 database `dwk-indieauth` | The app makes a new database, `dwk-social` | The app must use the database that exists |
 | Photos sent with Micropub | The R2 bucket `dwk-media` | Nothing: the app uses the same name | |
 | Webmentions that wait for a check | The queue `dwk-webmention-verify` | The template reads only queues whose name ends in `-webmention`. It takes messages from others and drops them | A new queue, `dwk-webmention`. Let the old one become empty first |
@@ -66,8 +67,9 @@ Each step is a different change. Do not start one before the one above it is liv
 
 1. **Anglesite.** Add what "Blocks the move" above names, and let the app take over a Worker that
    exists: its name, D1 database, bucket and queues.
-2. **The code.** Replace `worker/` here with the template's, and keep `cloudflare.config.ts`.
-   Workers Builds continues to publish. Keep all five Durable Object classes in the code and in
+2. **The code.** Replace `worker/` here with the template's, and keep `cloudflare.config.ts` and
+   `worker.ts`, which becomes a small entry point for the template's `worker/worker.ts`. Workers
+   Builds continues to publish. Keep all five Durable Object classes in the code and in
    `exports`, also those that nothing uses.
 3. **The app publishes.** Turn off Workers Builds, then publish from Anglesite. This must wait for
    [Anglesite's change to `cf`](https://github.com/Anglesite/Anglesite/issues/2081): this Worker uses
@@ -79,9 +81,9 @@ Each step is a different change. Do not start one before the one above it is liv
 
 ## Tests before a step is live
 
-- `test/identity.test.ts` must pass with no change but the names of the secrets. It checks the actor's
-  address, key address, inboxes, handle and old account, the followers stored under that address, and
-  the redirect from `www`.
+- `test/identity.test.ts` must pass with no change. It checks the actor's address, key address, inboxes,
+  handle, WebFinger answer and old account, the followers stored under that address, and the redirect
+  from `www`. It uses only `worker.ts`, so it also runs after `worker/` is replaced.
 - Use `npm run dev:worker` for tests that write. A branch preview has its own Durable Objects, but it
   writes to the **live** D1 database, bucket and queues.
 - Before and after, compare the number of followers at `/users/dwk/followers` and the number of rows
