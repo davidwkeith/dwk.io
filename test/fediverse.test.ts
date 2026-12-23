@@ -26,13 +26,26 @@ describe("actor", () => {
     expect(config.actor.alsoKnownAs).toEqual(["https://xn--4t8h.dwk.io/users/dwk"]);
   });
 
+  it("carries a header image that the site serves to other origins", async () => {
+    const config = activitypub({ ACTIVITYPUB_PUBLIC_KEY_PEM: "test-pem" } as Env);
+    const doc = buildActorDocument(deriveIris(config.baseUrl, "dwk"), config.actor, "test-pem");
+    const url = "https://dwk.io/img/fediverse-header.webp";
+    expect(doc.image).toEqual({ type: "Image", url });
+    const res = await SELF.fetch(url);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/webp");
+    await res.arrayBuffer();
+  });
+
   it("lists the old account's profile fields as rel=me links, and the site links back to the actor's url", async () => {
     const config = activitypub({ ACTIVITYPUB_PUBLIC_KEY_PEM: "test-pem" } as Env);
     const doc = buildActorDocument(deriveIris(config.baseUrl, "dwk"), config.actor, "test-pem");
+    const invisible = (text: string) => `<span class="invisible">${text}</span>`;
+    // The text content is the whole href: Mastodon verifies no field where they differ.
     const field = (name: string, href: string, label: string) => ({
       type: "PropertyValue",
       name,
-      value: `<a href="${href}" rel="me nofollow noopener" target="_blank">${label}</a>`,
+      value: `<a href="${href}" rel="me nofollow noopener" target="_blank">${invisible("https://")}${label}${href.endsWith("/") ? invisible("/") : ""}</a>`,
     });
     expect(doc.attachment).toEqual([
       field("Me", "https://dwk.io/", "dwk.io"),
