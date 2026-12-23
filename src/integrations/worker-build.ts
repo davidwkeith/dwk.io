@@ -9,6 +9,12 @@ import type { AstroIntegration } from 'astro';
  * would, but this site is static files behind a Worker of its own, so this runs
  * the build delegate that `cf` uses for projects without a framework: Wrangler's
  * bundler, with `cloudflare.config.ts` and `wrangler.config.ts`.
+ *
+ * It does nothing in a build that `cf` didn't start (`npm run build`): while
+ * Workers Builds still deploys with Wrangler, `wrangler deploy` and
+ * `wrangler preview` refuse to run when that output is present. `cf` sets
+ * CLOUDFLARE_CF_AUTH on the commands it starts. It isn't documented; if a later
+ * version drops it, `cf` stops with "No Build Output found" and deploys nothing.
  */
 export default function workerBuild(): AstroIntegration {
   let delegate: string;
@@ -19,6 +25,7 @@ export default function workerBuild(): AstroIntegration {
         delegate = fileURLToPath(new URL('node_modules/wrangler/bin/cf-wrangler.js', config.root));
       },
       'astro:build:done': ({ logger }) => {
+        if (!process.env.CLOUDFLARE_CF_AUTH) return;
         // `cf previews deploy` sets CLOUDFLARE_PREVIEW_BUILD, which reaches the
         // config as `isPreview`.
         execFileSync(process.execPath, [delegate, 'build'], { stdio: 'inherit' });
