@@ -23,10 +23,13 @@ Before the move (Mastodon servers
 [fetch the actor again](https://github.com/mastodon/mastodon/blob/main/app/lib/activitypub/activity/move.rb)
 when they process the `Move`, so what is live then is what followers see):
 
-- [ ] Header image: release `@dwk/activitypub` with `actor.image`, then set it
-      in `worker/config.ts`
-- [ ] Point the `rel="me"` links on pulletsforever.com and Gravatar at
-      `https://dwk.io/`, so the Blog and Gravatar fields can show as verified
+- [ ] Release `@dwk/activitypub` with
+      [workers#636](https://github.com/davidwkeith/workers/pull/636) and bump it
+      here: it adds `actor.image`, for the header image, and makes the text of
+      each field's link equal its `href`. Until then Mastodon doesn't try to
+      verify any field
+- [ ] Add `https://dwk.io/` to the Gravatar profile's links, so the Gravatar
+      field can show as verified (pulletsforever.com already links back)
 
 Move:
 
