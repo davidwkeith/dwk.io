@@ -5,7 +5,7 @@ export const schema = {
   author: {
     "@type": "Person",
     name: "David W. Keith",
-    url: "https://dwk.io",
+    url: "https://dwk.io/",
     image: "https://dwk.io/icon-512.png",
     email: "mailto:me@dwk.io",
     alumniOf: [

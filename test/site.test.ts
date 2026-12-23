@@ -104,6 +104,23 @@ describe("feeds", () => {
     expect(feed.hubs).toEqual([{ type: "WebSub", url: "https://dwk.io/websub" }]);
   });
 
+  it("names the home page with its trailing slash, but never changes the Atom feed's id", async () => {
+    // Every page and feed names the site by one address, as programs that compare
+    // them as text (Mastodon's rel="me" check, microformats parsers) need.
+    for (const path of ["/", "/cv/", "/anglesite/", "/posts/", "/posts/hello"]) {
+      const html = await (await get(path)).text();
+      expect(html, path).toContain('href="https://dwk.io/"');
+      expect(html, path).not.toContain('href="https://dwk.io"');
+    }
+    const json = (await (await get("/feed.json")).json()) as { home_page_url: string; author: { url: string } };
+    expect(json.home_page_url).toBe("https://dwk.io/");
+    expect(json.author.url).toBe("https://dwk.io/");
+    const xml = await (await get("/feed.xml")).text();
+    expect(xml).toContain('<link href="https://dwk.io/" rel="alternate" type="text/html"/>');
+    expect(xml).toContain("<uri>https://dwk.io/</uri>");
+    expect(xml).toContain("<id>https://dwk.io</id>");
+  });
+
   it("serves the JSON Feed as application/feed+json and HTML with its charset", async () => {
     expect((await get("/feed.json")).headers.get("content-type")).toBe("application/feed+json; charset=utf-8");
     for (const path of ["/", "/anglesite/", "/posts/hello"]) {
@@ -194,7 +211,7 @@ describe("authorship", () => {
   it("names the author visibly on h-feeds and h-entries, with nothing hidden", async () => {
     for (const path of ["/", "/anglesite/", "/posts/", "/posts/hello"]) {
       const html = await (await get(path)).text();
-      expect(html, path).toMatch(/class="p-author h-card" href="https:\/\/dwk\.io"/);
+      expect(html, path).toMatch(/class="p-author h-card" href="https:\/\/dwk\.io\/"/);
       expect(html, path).not.toMatch(/<[^>]*class="[^"]*(p-author|u-url)[^"]*"[^>]*\shidden/);
     }
   });

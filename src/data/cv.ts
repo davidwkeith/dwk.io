@@ -72,7 +72,7 @@ export const cv: CV = {
             "Spec-first agentic engineering with Claude Code, Codex, and LM Studio: requirements and research are written with the AI before any code is generated, and human review plus conformance tests are the quality gate.",
           highlights: [
             "Wrote and built [@dwk/workers](https://github.com/davidwkeith/workers), 30+ TypeScript packages implementing open web standards (IndieAuth, Micropub, Webmention, ActivityPub, Solid, AT Protocol). Each package is generated from its own [written spec](https://github.com/davidwkeith/workers/tree/main/spec), and none can ship a stable release until it passes its standard's conformance suite",
-            "Runs the whole stack on this site: [dwk.io](https://dwk.io) is a working personal server for the open social web",
+            "Runs the whole stack on this site: [dwk.io](https://dwk.io/) is a working personal server for the open social web",
             "Created [Anglesite](https://anglesite.dwk.io), an open source Claude Code and Claude Cowork plugin that acts as webmaster for small organizations, candidates, and local governments",
           ],
         },

@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { site } from '../data/site';
+import { homeUrl } from '../data/site';
 import { schema } from '../data/schema';
 import { cv, stripLinks } from '../data/cv';
 import LinkedText from '../components/LinkedText.astro';
@@ -27,7 +27,7 @@ const pageSchema = {
   <article class="h-resume">
     <h2 class="p-name">Curriculum Vitae</h2>
     <div class="p-contact h-card">
-      <a class="p-name u-url" href={site.url}>{schema.author.name}</a>
+      <a class="p-name u-url" href={homeUrl}>{schema.author.name}</a>
       — <span class="p-job-title">{cv.headline}</span>,
       <span class="p-locality">{cv.location}</span>
     </div>

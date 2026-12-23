@@ -19,7 +19,7 @@ import type { ResourceRecord, WebfingerConfig } from "@dwk/webfinger";
 import type { WebmentionConfig } from "@dwk/webmention";
 import type { WebSubConfig } from "@dwk/websub";
 import { schema } from "../src/data/schema";
-import { site } from "../src/data/site";
+import { homeUrl, site } from "../src/data/site";
 import type { Env } from "./env";
 import { generatePostUrl } from "./posts";
 import { signLoginRequest, verifyConsent, type GrantRequest } from "./login";
@@ -35,7 +35,7 @@ export const USERNAME = site.identity.fediverse.handle;
 
 export const host = new URL(site.url).host;
 /** The owner's IndieAuth profile URL. */
-export const me = `${site.url}/`;
+export const me = homeUrl;
 /** The owner's WebID (owner of the Solid pods); served from `/profile/card`. */
 export const ownerWebId = `${site.url}/profile/card#me`;
 export const owner = { email: site.social.email.replace(/^mailto:/, ""), me, webid: ownerWebId, issuer: site.url };
