@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { buildActorDocument, createActivityPub, deriveIris } from "@dwk/activitypub";
 import { activitypub } from "../worker/config";
 import type { Env } from "../worker/env";
+import { withObjects } from "../worker/objects";
 
 const actor = "https://dwk.io/users/dwk";
 
@@ -66,14 +67,14 @@ describe("integrity proofs (FEP-8b32)", () => {
 
   it("publishes the actor's Ed25519 Multikey when ACTIVITYPUB_INTEGRITY_KEY is set", async () => {
     const { pem, jwk } = await keys();
-    const env = { ...testEnv, ACTIVITYPUB_PUBLIC_KEY_PEM: pem, ACTIVITYPUB_INTEGRITY_KEY: jwk } as Env;
+    const env = { ...withObjects(testEnv), ACTIVITYPUB_PUBLIC_KEY_PEM: pem, ACTIVITYPUB_INTEGRITY_KEY: jwk } as Env;
     expect(activitypub(env).integrityKey).toMatchObject({ kty: "OKP", crv: "Ed25519" });
     expect(JSON.stringify((await actorDoc(env)).assertionMethod)).toContain(`${actor}#ed25519-key`);
   });
 
   it("leaves deliveries with only the HTTP signature when it isn't", async () => {
     const { pem } = await keys();
-    const env = { ...testEnv, ACTIVITYPUB_PUBLIC_KEY_PEM: pem } as Env;
+    const env = { ...withObjects(testEnv), ACTIVITYPUB_PUBLIC_KEY_PEM: pem } as Env;
     expect(activitypub(env).integrityKey).toBeUndefined();
     expect((await actorDoc(env)).assertionMethod).toBeUndefined();
   });

@@ -1,7 +1,7 @@
 // The dwk.io Worker: every @dwk/workers endpoint package composed in front of
 // the static site (Workers Static Assets in `dist/`). The mount table lives in
 // `worker/mounts.ts`, each package's config in `worker/config.ts`, and the
-// binding union in `worker/env.ts`; `wrangler.jsonc` declares the bindings.
+// binding union in `worker/env.ts`; `cloudflare.config.ts` declares the bindings.
 import { createMicrosubPoller, createMicrosubQueueConsumer } from "@dwk/microsub";
 import { createSolidPodGc, type SolidPodGcHandler } from "@dwk/solid-pod";
 import { createWebmentionQueueConsumer } from "@dwk/webmention";
@@ -9,14 +9,15 @@ import { createWebSubQueueConsumer } from "@dwk/websub";
 import * as config from "./worker/config";
 import type { Ctx, Env } from "./worker/env";
 import { dispatch, findMount, siteFetch } from "./worker/mounts";
+import { withObjects } from "./worker/objects";
 import { sendPostWebmentions } from "./worker/outbox";
 import { backfeedFediverse } from "./worker/backfeed";
 import { publishChangedTopics } from "./worker/publish";
 import { serveSite } from "./worker/site";
 import { formResult, isFormSubmission } from "./worker/webmentions";
 
-// The Durable Objects this Worker serves (`wrangler.jsonc` binds them to
-// these exports).
+// The Durable Objects this Worker serves (declared in `cloudflare.config.ts`,
+// reached through `worker/objects.ts`).
 export { ActivityPubObject } from "@dwk/activitypub";
 export { AtprotoRepoObject } from "@dwk/atproto-pds";
 export { RemoteStorageObject } from "@dwk/remotestorage";
@@ -41,7 +42,7 @@ function secure(original: Response) {
   return res;
 }
 
-// Queue names from wrangler.jsonc; each consumer is a package's.
+// Queue names from cloudflare.config.ts; each consumer is a package's.
 const QUEUES = {
   webmention: "dwk-webmention-verify",
   websub: "dwk-websub",
@@ -54,7 +55,8 @@ interface QueueBatch {
 }
 
 export default {
-  async fetch(request: Request, env: Env, ctx: Ctx): Promise<Response> {
+  async fetch(request: Request, bindings: Env, ctx: Ctx): Promise<Response> {
+    const env = withObjects(bindings);
     const url = new URL(request.url);
     // www.dwk.io/* → dwk.io/*: a cross-host redirect, which the Static Assets
     // `_redirects` file does not support.
@@ -89,7 +91,7 @@ export default {
       const dispatched = await dispatch(mount, request, env, ctx);
       const response = secure(form ? await formResult(form, dispatched) : dispatched);
       // A refused write can leave the request body unread; cancel it so the
-      // stream is marked used before `wrangler dev`'s middleware looks at it.
+      // stream is marked used before `cf-wrangler dev`'s middleware looks at it.
       if (request.body !== null && !request.bodyUsed) ctx.waitUntil(request.body.cancel().catch(() => undefined));
       return response;
     } catch (error) {
@@ -99,7 +101,8 @@ export default {
     }
   },
 
-  async queue(batch: QueueBatch, env: Env, ctx: Ctx): Promise<void> {
+  async queue(batch: QueueBatch, bindings: Env, ctx: Ctx): Promise<void> {
+    const env = withObjects(bindings);
     switch (batch.queue) {
       case QUEUES.webmention:
         return createWebmentionQueueConsumer(config.webmention)(batch as never, env, ctx);
@@ -113,7 +116,8 @@ export default {
     }
   },
 
-  async scheduled(event: ScheduledController, env: Env, ctx: Ctx): Promise<void> {
+  async scheduled(event: ScheduledController, bindings: Env, ctx: Ctx): Promise<void> {
+    const env = withObjects(bindings);
     const jobs = {
       // solid-pod and remotestorage share the @dwk/store GC schema and the
       // same BLOBS/GC_DB bindings, so one collector pass covers both.

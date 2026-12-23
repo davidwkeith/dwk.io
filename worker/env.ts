@@ -2,7 +2,8 @@
 // fragment (spec/composition-contract.md in davidwkeith/workers), plus this
 // site's own bindings, vars, and secrets. Expressed as an extends-chain so the
 // compiler proves the fragments agree on shared bindings (AUTH_DB, BLOBS,
-// GC_DB, TOKEN_SIGNING_KEY). `wrangler.jsonc` satisfies it.
+// GC_DB, TOKEN_SIGNING_KEY). `cloudflare.config.ts` and, for the Durable
+// Objects, `worker/objects.ts` satisfy it.
 import type { ActivityPubEnv } from "@dwk/activitypub";
 import type { AtprotoPdsEnv } from "@dwk/atproto-pds";
 import type { IndieAuthEnv } from "@dwk/indieauth";
