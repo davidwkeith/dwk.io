@@ -163,7 +163,7 @@ Previews do not inherit production secrets. Set a Preview's own with `npx wrangl
 
 ## Key Conventions
 
-- Nothing validates the Schema.org JSON-LD: the build only logs a warning when a page's schema has no `@type`. Check changes with the [Schema.org validator](https://validator.schema.org/).
+- Nothing validates the contents of the Schema.org JSON-LD: a project must have a `schema` key, but one without `@type` silently becomes a `CreativeWork`; other pages without `@type` only log a build warning. Check changes with the [Schema.org validator](https://validator.schema.org/).
 - Images require alt text (`alt=""` if decorative). The build fails when a project's `hero` or an Astro `<Image>` has no `alt`; nothing checks a plain `<img>` or a Markdown image.
 - 1990s retro theme: monospace typography (Courier New), silver/gray light mode, dark cyan/blue dark mode. Both modes supported via `prefers-color-scheme`.
 - Speculation Rules API (`type="speculationrules"`) for moderate-eagerness prerender — use `is:inline` to prevent Astro from processing the script tag.
