@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "fediverse": {
+    "bio": "Former engineer at Apple, Nest, Google, and Tara AI. Now supporting AP CS education, non-profits, leftist political candidates, and open source.\n\nAI is a tool exploited by capitalists. Don’t hate the tool; hate the system.",
+    "banner": "/img/fediverse-header.webp",
+    "links": [
+      { "name": "Me", "value": "https://dwk.io/" },
+      { "name": "Blog", "value": "https://pulletsforever.com" },
+      { "name": "Gravatar", "value": "https://gravatar.com/pleasantlyd3d4dc66b9" },
+      { "name": "Keybase", "value": "https://keybase.io/dwkeith" }
+    ]
+  }
+}
