@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
-import { site } from '../data/site';
+import { homeUrl, site } from '../data/site';
 import { schema } from '../data/schema';
 
 export const GET: APIRoute = async () => {
@@ -10,7 +10,7 @@ export const GET: APIRoute = async () => {
   const feed = {
     version: "https://jsonfeed.org/version/1",
     title: site.title,
-    home_page_url: site.url,
+    home_page_url: homeUrl,
     feed_url: `${site.url}/feed.json`,
     hubs: [{ type: "WebSub", url: site.hub }],
     description: site.description,

@@ -2,7 +2,7 @@
 import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getCollection } from 'astro:content';
-import { site } from '../data/site';
+import { homeUrl } from '../data/site';
 import { schema } from '../data/schema';
 import { cv } from '../data/cv';
 
@@ -24,7 +24,7 @@ const pageSchema = {
   <section class="h-card intro" aria-labelledby="intro-name">
     <img class="u-photo" src="/icon-512.png" alt="" width="96" height="96">
     <div>
-      <h2 id="intro-name"><a class="p-name u-url u-uid" href={site.url}>{schema.author.name}</a></h2>
+      <h2 id="intro-name"><a class="p-name u-url u-uid" href={homeUrl}>{schema.author.name}</a></h2>
       <p class="intro-note"><span class="p-note">{cv.headline}</span></p>
       <p>I build tools that help people own their corner of the original social network: the Internet.</p>
     </div>
@@ -32,7 +32,7 @@ const pageSchema = {
 
   <section class="h-feed" id="projects" aria-labelledby="projects-heading">
     <h2 id="projects-heading" class="p-name">Projects</h2>
-    <p class="feed-byline">By <a class="p-author h-card" href={site.url}>{schema.author.name}</a>, newest first.</p>
+    <p class="feed-byline">By <a class="p-author h-card" href={homeUrl}>{schema.author.name}</a>, newest first.</p>
 
     {now.length > 0 && (<>
     <h3>Now</h3>

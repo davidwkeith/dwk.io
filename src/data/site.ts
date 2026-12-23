@@ -30,7 +30,7 @@ export const site = {
     { rel: "code-license", href: "https://opensource.org/license/isc-license-txt" },
     { rel: "content-license", href: "https://spdx.org/licenses/CC-BY-4.0.html" },
     { rel: "donation", href: "https://www.buymeacoffee.com/davidwkeith" },
-    { rel: "root", href: "https://dwk.io" },
+    { rel: "root", href: "https://dwk.io/" },
   ],
   social: {
     blog: "https://pulletsforever.com",
@@ -71,3 +71,11 @@ export const site = {
     },
   },
 } as const;
+
+/**
+ * The home page's address. Its trailing slash matters: programs that compare
+ * addresses as text (Mastodon's rel="me" check, microformats parsers) treat
+ * `https://dwk.io` as a different one. `site.url` is the origin, for building
+ * other addresses and for values that are origins.
+ */
+export const homeUrl = `${site.url}/`;

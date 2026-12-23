@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
-import { site } from '../data/site';
+import { homeUrl, site } from '../data/site';
 import { schema } from '../data/schema';
 
 function escapeXml(s: string): string {
@@ -11,6 +11,8 @@ export const GET: APIRoute = async () => {
   const projects = await getCollection('projects');
   const author = schema.author;
   const feedUrl = `${site.url}/feed.xml`;
+  // The feed's <id> below keeps its form without the slash: an Atom id never
+  // changes (RFC 4287, 4.2.6), or readers see a new feed.
 
   const mostRecent = projects.length > 0
     ? new Date(Math.max(...projects.map(p => p.data.date.getTime())))
@@ -22,7 +24,7 @@ export const GET: APIRoute = async () => {
   <subtitle>${escapeXml(site.description)}</subtitle>
   <link href="${escapeXml(feedUrl)}" rel="self" type="application/atom+xml"/>
   <link href="${escapeXml(site.hub)}" rel="hub"/>
-  <link href="${escapeXml(site.url)}" rel="alternate" type="text/html"/>
+  <link href="${escapeXml(homeUrl)}" rel="alternate" type="text/html"/>
   <id>${escapeXml(site.url)}</id>
   <updated>${mostRecent.toISOString()}</updated>
   <author>
