@@ -16,6 +16,17 @@ Ready:
 - [x] A follow from mastodon.social (`@dwk_test`) and one from the 📟 account
       both landed in [`/users/dwk/followers`](https://dwk.io/users/dwk/followers?page=1)
 - [x] `scripts/refollow.mjs` to replay the Follows export (#77)
+- [x] The old account's profile fields (Me, Blog, Gravatar, Keybase) on the
+      actor
+
+Before the move (Mastodon servers
+[fetch the actor again](https://github.com/mastodon/mastodon/blob/main/app/lib/activitypub/activity/move.rb)
+when they process the `Move`, so what is live then is what followers see):
+
+- [ ] Header image: release `@dwk/activitypub` with `actor.image`, then set it
+      in `worker/config.ts`
+- [ ] Point the `rel="me"` links on pulletsforever.com and Gravatar at
+      `https://dwk.io/`, so the Blog and Gravatar fields can show as verified
 
 Move:
 
@@ -24,7 +35,8 @@ Move:
       archive, none of which move; keep them out of the repo (`.gitignore`
       covers `following_accounts*.csv` and the script's `*.sent.json`)
 - [ ] Start the move from the 📟 account (Account → Move to a different
-      account) to `@dwk@dwk.io`
+      account) to `@dwk@dwk.io`. The old account can't post afterwards, and
+      can't start another move for 30 days
 - [ ] `ACTIVITYPUB_PUBLISH_TOKEN=… node scripts/refollow.mjs following_accounts.csv --dry-run`,
       then without `--dry-run`
 - [ ] A day or so later, rerun it to see which follows were accepted;
@@ -33,10 +45,3 @@ Move:
       account, and `refollow.mjs` falls back to its lookup API
 - [ ] Unfollow from `@dwk_test` on mastodon.social, or keep it as a test
       account
-
-Gaps in `@dwk/activitypub` the move exposes:
-
-- [ ] Profile fields (`attachment`) and a header image: the Me / Blog /
-      Gravatar / Keybase fields and the banner don't carry over
-- [ ] Two `@dwk/safe-fetch` versions in the tree (beta.1 top-level, beta.2
-      under `@dwk/activitypub`): line them up on the next `@dwk` bump
