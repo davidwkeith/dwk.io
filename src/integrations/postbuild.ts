@@ -3,8 +3,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import type { AstroIntegration, AstroIntegrationLogger } from 'astro';
-import * as cheerio from 'cheerio';
 import * as openpgp from 'openpgp';
+import { parse, serialize, type DefaultTreeAdapterTypes } from 'parse5';
 
 /**
  * Post-build steps that operate on the finished output in `dist/`:
@@ -33,14 +33,12 @@ async function addSriHashes(buildDir: string, logger: AstroIntegrationLogger) {
 
   for (const file of htmlFiles) {
     const htmlPath = path.join(buildDir, file);
-    const $ = cheerio.load(await fs.readFile(htmlPath, 'utf8'));
+    const document = parse(await fs.readFile(htmlPath, 'utf8'));
     let changed = false;
 
-    for (const el of $('link[rel="stylesheet"][href], script[src]')) {
-      const $el = $(el);
-      const url = $el.attr('src') ?? $el.attr('href')!;
-      if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(url)) continue; // absolute, protocol-relative or data: URL
-
+    for (const el of elements(document)) {
+      const url = localAssetUrl(el);
+      if (url === undefined) continue;
       const assetPath = path.join(buildDir, url.split(/[?#]/)[0]);
       let integrity = hashes.get(assetPath);
       if (!integrity) {
@@ -53,14 +51,39 @@ async function addSriHashes(buildDir: string, logger: AstroIntegrationLogger) {
           continue;
         }
       }
-      $el.attr('integrity', integrity);
-      $el.attr('crossorigin', 'anonymous');
+      setAttribute(el, 'integrity', integrity);
+      setAttribute(el, 'crossorigin', 'anonymous');
       changed = true;
     }
 
-    if (changed) await fs.writeFile(htmlPath, $.html());
+    if (changed) await fs.writeFile(htmlPath, serialize(document));
   }
   logger.info(`SRI: hashed ${hashes.size} asset(s).`);
+}
+
+/** Every element below `node`, in document order. */
+function* elements(node: DefaultTreeAdapterTypes.ParentNode): Generator<DefaultTreeAdapterTypes.Element> {
+  for (const child of node.childNodes) {
+    if (!('tagName' in child)) continue;
+    yield child;
+    yield* elements(child);
+  }
+}
+
+/** The URL of a `<script src>` or `<link rel="stylesheet" href>` that this build wrote. */
+function localAssetUrl(el: DefaultTreeAdapterTypes.Element): string | undefined {
+  const attr = (name: string) => el.attrs.find((a) => a.name === name)?.value;
+  let url: string | undefined;
+  if (el.tagName === 'script') url = attr('src');
+  else if (el.tagName === 'link' && attr('rel') === 'stylesheet') url = attr('href');
+  // Skip absolute, protocol-relative and data: URLs.
+  return url === undefined || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(url) ? undefined : url;
+}
+
+function setAttribute(el: DefaultTreeAdapterTypes.Element, name: string, value: string) {
+  const existing = el.attrs.find((a) => a.name === name);
+  if (existing) existing.value = value;
+  else el.attrs.push({ name, value });
 }
 
 /**
