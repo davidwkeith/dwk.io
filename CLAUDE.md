@@ -1,6 +1,12 @@
 # dwk.io
 
-Personal portfolio/project showcase website.
+DWK's home page: projects, posts, and a CV, plus the IndieWeb and fediverse endpoints of `dwk.io`. It will also be the alpha test site for the development of [Anglesite](https://github.com/Anglesite/Anglesite), DWK's macOS app that lets non-technical people edit and publish their own website.
+
+## Anglesite
+
+- **Today:** Anglesite does not build, edit, or deploy this site. This repo was not made from [Anglesite's site template](https://github.com/Anglesite/Anglesite/tree/main/Resources/Template): the content collections, `src/data/`, and `worker/` are its own.
+- **Shared code:** Anglesite composes the Worker of each site from the same [`@dwk` packages](https://github.com/davidwkeith/workers) ([how](https://github.com/Anglesite/Anglesite/blob/main/docs/architecture.md#first-party-infrastructure)). A package fault that you find here can thus also affect Anglesite sites.
+- **Not decided:** what the alpha test changes here (the build, the content model, the Worker). Ask DWK before you change the site to agree with Anglesite.
 
 ## Commands
 
@@ -20,14 +26,15 @@ Personal portfolio/project showcase website.
 
 1. Astro content collections with `glob` loader for projects (`src/content/` + `src/content.config.ts`)
 2. `.astro` components and pages processed by Astro
-3. Static images served from `public/img/` (no build-time optimization)
+3. Project `hero` images go through `astro:assets` at build time; images in `public/img/` are served as they are
 4. Post-build: the `src/integrations/postbuild.ts` Astro integration (`astro:build:done` hook, registered last in `astro.config.ts`) adds SHA-384 SRI integrity attributes to local CSS/JS, then signs security.txt with OpenPGP when `GPG_PRIVATE_KEY` is set (env or `.env`)
 
 **Global data** (`src/data/`):
 
-- `site.ts` — Site metadata (title, URL, social links, favicon config, identity endpoints)
+- `site.ts` — Site metadata (title, URL, social links, head links, identity endpoints)
 - `navigation.ts` — Nav menu items
 - `schema.ts` — Schema.org Person JSON-LD template
+- `cv.ts` — CV content for `/cv/`; its `headline` is also the intro on the home page
 
 **Layouts** (`src/layouts/`):
 
@@ -39,7 +46,7 @@ Personal portfolio/project showcase website.
 - `.astro` files for site chrome, head partials, and reusable UI elements
 - CSS: `src/styles/global.css` for global styles, plus scoped component styles
 
-**Projects** live in `src/content/projects/<name>/` with an `index.md` and assets. `now: true` in a project's frontmatter puts it under **Now** on the home page (cards with the `hero` image as logo); the rest go in the **Archive** list.
+**Projects** are single files, `src/content/projects/<name>.md`, with their images next to them (frontmatter schema: `src/content.config.ts`). `now: true` in a project's frontmatter puts it under **Now** on the home page (cards with the `hero` image as logo); the rest go in the **Archive** list.
 
 **Endpoints:** Static `.ts` files in `src/pages/` generate feeds (`feed.xml`, `feed.json`), `llms.txt`, `robots.txt`, `humans.txt`, and `.well-known/` files (security.txt, did.json, etc.). WebFinger and host-meta are served dynamically by the Worker (see Deploy).
 
@@ -156,7 +163,7 @@ Previews do not inherit production secrets. Set a Preview's own with `npx wrangl
 
 ## Key Conventions
 
-- Schema.org JSON-LD is validated at build time — invalid schema will fail the build.
-- Images require alt text; missing alt logs a warning.
+- Nothing validates the Schema.org JSON-LD: the build only logs a warning when a page's schema has no `@type`. Check changes with the [Schema.org validator](https://validator.schema.org/).
+- Images require alt text (`alt=""` if decorative). The build fails when a project's `hero` or an Astro `<Image>` has no `alt`; nothing checks a plain `<img>` or a Markdown image.
 - 1990s retro theme: monospace typography (Courier New), silver/gray light mode, dark cyan/blue dark mode. Both modes supported via `prefers-color-scheme`.
 - Speculation Rules API (`type="speculationrules"`) for moderate-eagerness prerender — use `is:inline` to prevent Astro from processing the script tag.
