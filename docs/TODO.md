@@ -25,8 +25,12 @@ when they process the `Move`, so what is live then is what followers see):
 
 - [x] Header image and field links Mastodon can verify
       ([workers#636](https://github.com/davidwkeith/workers/pull/636))
-- [ ] Add `https://dwk.io/` to the Gravatar profile's links, so the Gravatar
-      field can show as verified (pulletsforever.com already links back)
+- [ ] Connect this account in Gravatar, so the Gravatar field can show as
+      verified: [Verified accounts](https://support.gravatar.com/your-profile/verified-accounts/)
+      → Mastodon, in place of the 📟 account, with the link code
+      `<a rel="me" href="https://dwk.io/">Mastodon</a>`. The profile's own
+      link is `https://dwk.io`, and Mastodon compares the address exactly.
+      Keybase links without the slash too, so that field stays unverified
 
 Move:
 

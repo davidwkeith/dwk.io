@@ -4,6 +4,7 @@ import { createMicropubStore } from "@dwk/micropub";
 import { createD1Inbox } from "@dwk/webmention";
 import { env, SELF } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
+import { site } from "../src/data/site";
 import { resetD1 } from "./reset";
 
 const NOW = 1_760_000_000;
@@ -119,6 +120,12 @@ describe("feeds", () => {
     expect(xml).toContain('<link href="https://dwk.io/" rel="alternate" type="text/html"/>');
     expect(xml).toContain("<uri>https://dwk.io/</uri>");
     expect(xml).toContain("<id>https://dwk.io</id>");
+  });
+
+  it("links the home page to the Gravatar profile with rel=me", async () => {
+    // A Mastodon profile page links to its fields this way, and Gravatar's Mastodon
+    // connection relies on the account linking back.
+    expect(await (await get("/")).text()).toContain(`<link rel="me" href="${site.identity.fediverse.gravatar}">`);
   });
 
   it("serves the JSON Feed as application/feed+json and HTML with its charset", async () => {
