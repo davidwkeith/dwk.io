@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { AstroIntegration } from 'astro';
 
@@ -18,11 +19,17 @@ import type { AstroIntegration } from 'astro';
  */
 export default function workerBuild(): AstroIntegration {
   let delegate: string;
+  let output: URL;
   return {
     name: 'dwk:worker-build',
     hooks: {
       'astro:config:done': ({ config }) => {
         delegate = fileURLToPath(new URL('node_modules/wrangler/bin/cf-wrangler.js', config.root));
+        output = new URL('.cloudflare/output/', config.root);
+      },
+      // Without this, `cf deploy` could upload the output of an earlier build.
+      'astro:build:start': () => {
+        rmSync(output, { recursive: true, force: true });
       },
       'astro:build:done': ({ logger }) => {
         if (!process.env.CLOUDFLARE_CF_AUTH) return;
