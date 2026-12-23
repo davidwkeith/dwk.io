@@ -1,0 +1,56 @@
+---
+// Renders exactly one project component for the Component Editor canvas.
+// Dev-only (injected by anglesite-harness.ts); never part of a build.
+export const prerender = false;
+
+import { HarnessComponent, namedSlotSamples, parseProps, resolveComponentKey } from "../component-harness";
+import type { SlotSample } from "../component-harness";
+
+const modules = import.meta.glob(["/src/components/**/*.astro", "/src/layouts/**/*.astro"]);
+const sources = import.meta.glob(["/src/components/**/*.astro", "/src/layouts/**/*.astro"], {
+  query: "?raw",
+  import: "default",
+});
+const name = Astro.params.name ?? "";
+const key = resolveComponentKey(name, modules);
+
+let Component: any = null;
+let error: string | null = null;
+let slotSamples: SlotSample[] = [];
+if (key) {
+  try {
+    Component = ((await modules[key]()) as { default: unknown }).default;
+    const source = ((await sources[key]()) as string | undefined) ?? "";
+    slotSamples = namedSlotSamples(source);
+  } catch (err) {
+    error = String(err);
+  }
+} else {
+  error = `No component named "${name}" under src/components/ or src/layouts/.`;
+}
+
+const props = parseProps(Astro.url.searchParams.get("props"));
+---
+
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Anglesite Component Harness</title>
+    <style>
+      body { margin: 0; padding: 16px; background: #fff; }
+      .anglesite-harness-error { font: 13px ui-monospace, monospace; color: #b00020; white-space: pre-wrap; }
+      .anglesite-harness-slot-sample { outline: 1px dashed #b0b0b0; padding: 2px 6px; color: #666; }
+    </style>
+  </head>
+  <body>
+    {
+      error ? (
+        <pre class="anglesite-harness-error">{error}</pre>
+      ) : (
+        <HarnessComponent Component={Component} props={props} slotSamples={slotSamples} />
+      )
+    }
+  </body>
+</html>

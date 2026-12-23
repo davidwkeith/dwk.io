@@ -15,5 +15,7 @@
     "worker/**/*.ts",
     "test/**/*.ts",
     "vitest.config.ts"
-  ]
+  ],
+  // Anglesite puts its own code here when it opens the site, and checks it in its own repo.
+  "exclude": ["src/lib"]
 }
