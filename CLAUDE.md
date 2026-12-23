@@ -11,9 +11,10 @@ DWK's home page: projects, posts, and a CV, plus the IndieWeb and fediverse endp
 ## Commands
 
 - `npm run dev` — Astro dev server with live reload
-- `npm run build` — Production build (outputs to `dist/`), including SRI hashing and security.txt signing
+- `npm run build` — Production build (outputs to `dist/`), including SRI hashing and security.txt signing, then the Worker bundle (`.cloudflare/output/`)
+- `npm run dev:worker` — The whole Worker on the last build, with local D1, R2, Queues and Durable Objects
 - `npm run check` — TypeScript check (includes `test/`)
-- `npm test` — Build, then run the Vitest suite in `test/` inside workerd (`@cloudflare/vitest-plugin`, bindings from `wrangler.jsonc`); CI runs `check` and `test` on every PR (`.github/workflows/test.yml`)
+- `npm test` — Build, then run the Vitest suite in `test/` inside workerd (`@cloudflare/vitest-plugin`, bindings from `cloudflare.config.ts`); CI runs `check` and `test` on every PR (`.github/workflows/test.yml`)
 - `npm run preview` — Preview production build locally
 - `npm run deploy` — Build and deploy to the `dwk` Cloudflare Worker (static assets)
 - `ACTIVITYPUB_PUBLISH_TOKEN=… node scripts/refollow.mjs following_accounts.csv [--dry-run]` — after the Mastodon `Move`, re-follow from `/users/dwk` every account in the old account's Follows export (WebFinger, falling back to the old instance's lookup API). It skips accounts already in `/users/dwk/following` and ones a previous run sent a Follow to (`<csv>.sent.json`); `--resend` posts those again
@@ -52,7 +53,7 @@ DWK's home page: projects, posts, and a CV, plus the IndieWeb and fediverse endp
 
 **CSP and headers:** `public/_headers` file sets Content Security Policy and other security headers (read by Workers Static Assets). The CSP is `'self'`-only apart from: the Green Web badge (`app.greenweb.org`, which redirects to a presigned `s3.nl-ams.scw.cloud` URL), Cloudflare Web Analytics (auto-injected beacon), and `'inline-speculation-rules'`. `Cross-Origin-Resource-Policy` is `same-origin` except on the icons and `/img/*`, which are `cross-origin` so other sites (Quill showing the IndieAuth profile photo, feed readers) can display them. No inline styles: `style="…"` attributes are blocked, and `build.inlineStylesheets: 'never'` keeps Astro from inlining small CSS as `<style>`.
 
-**Deploy:** Cloudflare Worker `dwk` (Workers Static Assets, config in `wrangler.jsonc`), deployed by Workers Builds on every push to `main` (`npm run deploy` does the same by hand). `worker.ts` handles the www → apex redirect, routes the paths in `worker/mounts.ts` to the `@dwk` packages, and otherwise serves the site through `worker/site.ts`: `dist/` plus Micropub posts and received webmentions, rendered at request time (see below). Worker-generated responses don't get `public/_headers` rules (`worker.ts` adds the security headers itself), and `npm run dev` doesn't run the Worker; test it with `npx wrangler dev` (local D1, R2, Queues, Durable Objects, and the cron via the Local Explorer API). `public/_redirects` must use relative URLs only; cross-host redirects go in `worker.ts`. This is a Worker, not a Pages project — don't use `wrangler pages deploy`.
+**Deploy:** Cloudflare Worker `dwk` (Workers Static Assets), deployed by Workers Builds on every push to `main` (`npm run deploy` does the same by hand) with the [Cloudflare CLI](https://developers.cloudflare.com/cf/), `cf`. `cloudflare.config.ts` is the Worker's config; `wrangler.config.ts` has only the build settings of Wrangler, which stays a dev dependency as the bundler. For an Astro project `cf build` runs only `astro build`, so `src/integrations/worker-build.ts` bundles the Worker at the end of it, with the build command `cf` uses for projects without a framework (`cf-wrangler build`). `wrangler.jsonc` is temporary: Workers Builds reads it until its deploy commands are `npx cf deploy --prebuilt --force` and `npx cf previews deploy`. Until it is deleted, make every binding change in both files. `worker.ts` handles the www → apex redirect, routes the paths in `worker/mounts.ts` to the `@dwk` packages, and otherwise serves the site through `worker/site.ts`: `dist/` plus Micropub posts and received webmentions, rendered at request time (see below). Worker-generated responses don't get `public/_headers` rules (`worker.ts` adds the security headers itself), and `npm run dev` doesn't run the Worker (nor does `cf dev`, which starts Astro's server); test it with `npm run dev:worker` after a build (local D1, R2, Queues, Durable Objects, and the cron via the Local Explorer API). `public/_redirects` must use relative URLs only; cross-host redirects go in `worker.ts`. This is a Worker, not a Pages project — don't use `wrangler pages deploy`.
 
 **@dwk/workers composition:** every endpoint package from [davidwkeith/workers](https://github.com/davidwkeith/workers) is mounted in this one Worker, mirroring that repo's `packages/conformance-target` (the reference composition) with this site's identity:
 
@@ -84,9 +85,9 @@ DWK's home page: projects, posts, and a CV, plus the IndieWeb and fediverse endp
 | `/xrpc/*` | `@dwk/atproto-pds` (Durable Object `REPO`); `/.well-known/atproto-did` and `did.json` stay the static Bluesky identity |
 | `/profile/card`, `/webmention-qa-source` | the owner WebID (Turtle; names `/oidc` as `solid:oidcIssuer` and `/pod/` as `pim:storage`, CORS-open like `/pod` for browser Solid apps) and the webmention.rocks/sender source page |
 
-All D1 bindings point at the one `dwk-indieauth` database (the free-plan database limit is maxed out); the packages' table names are disjoint. R2 buckets `dwk-blobs` and `dwk-media`, queues `dwk-webmention-verify`/`dwk-websub`/`dwk-microsub`, and the `*/15 * * * *` cron (pod blob GC + Microsub polling + WebSub publish pings + outgoing webmentions + fediverse backfeed) are declared in `wrangler.jsonc`. Branch previews (Workers Builds runs `wrangler preview` for non-production branches) inherit nothing from the top-level config, so the `previews` block repeats every binding: Durable Object namespaces are isolated per preview, the D1 database, buckets, and queues are shared with production, and the queue consumers and cron only run in production. The owner logs in at `/auth/login` behind a Cloudflare Access app (`ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` vars); the Worker verifies the Access JWT itself because `*.workers.dev` previews bypass Access. The dwk.io zone's SSL/TLS encryption mode must be **Full (strict)**: a Worker subrequest to any hostname in its own zone, even a DNS-only one such as the Mastodon instance at `xn--4t8h.dwk.io`, goes through Cloudflare's proxy with the zone's mode, and under Flexible the origin's HTTP→HTTPS redirect loops (`too_many_redirects`), so inbound ActivityPub signatures from that instance fail with `key_unresolved`. `/auth/token` issues DPoP-bound tokens to clients that send a proof, and to the rest (most Micropub/Microsub clients) an unbound Bearer token: Micropub/Microsub scopes only, 30 days (as are DPoP-bound tokens: clients like Quill never refresh), revocable (`bearerTokens` in `worker/config.ts`; Micropub and Microsub set `acceptBearerTokens`).
+All D1 bindings point at the one `dwk-indieauth` database (the free-plan database limit is maxed out); the packages' table names are disjoint. R2 buckets `dwk-blobs` and `dwk-media`, queues `dwk-webmention-verify`/`dwk-websub`/`dwk-microsub`, and the `*/15 * * * *` cron (pod blob GC + Microsub polling + WebSub publish pings + outgoing webmentions + fediverse backfeed) are declared in `cloudflare.config.ts`. Branch previews use the same config with `isPreview` set: the D1 database, buckets, and queues are shared with production, the queue consumers and cron only run in production, and Durable Object namespaces are isolated per preview. That isolation needs `worker/objects.ts`: a Durable Object *binding* in a preview reaches production's objects, so the Worker takes its namespaces from `exports` in `cloudflare:workers` instead. Never add a `bindings.durableObject()` to the config. The owner logs in at `/auth/login` behind a Cloudflare Access app (`ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` vars); the Worker verifies the Access JWT itself because `*.workers.dev` previews bypass Access. The dwk.io zone's SSL/TLS encryption mode must be **Full (strict)**: a Worker subrequest to any hostname in its own zone, even a DNS-only one such as the Mastodon instance at `xn--4t8h.dwk.io`, goes through Cloudflare's proxy with the zone's mode, and under Flexible the origin's HTTP→HTTPS redirect loops (`too_many_redirects`), so inbound ActivityPub signatures from that instance fail with `key_unresolved`. `/auth/token` issues DPoP-bound tokens to clients that send a proof, and to the rest (most Micropub/Microsub clients) an unbound Bearer token: Micropub/Microsub scopes only, 30 days (as are DPoP-bound tokens: clients like Quill never refresh), revocable (`bearerTokens` in `worker/config.ts`; Micropub and Microsub set `acceptBearerTokens`).
 
-**Secrets:** set with `wrangler secret put` (production) or in `.dev.vars` (local, gitignored; template: `.dev.vars.example`). A mount whose secret is unset answers `503 not_configured` naming the binding, so the site keeps serving. `TOKEN_SIGNING_KEY` is the only one every deploy needs.
+**Secrets:** set with `npx cf workers secrets update <NAME> --worker dwk --type secret_text`, value on stdin (production), or in `.dev.vars` (local, gitignored; template: `.dev.vars.example`). A mount whose secret is unset answers `503 not_configured` naming the binding, so the site keeps serving. `TOKEN_SIGNING_KEY` is the only one every deploy needs.
 
 | Secret | Used by | Value |
 |---|---|---|
@@ -101,47 +102,50 @@ All D1 bindings point at the one `dwk-indieauth` database (the free-plan databas
 | `OIDC_SIGNING_KEY` | the Solid-OIDC provider's ES256 access and ID tokens (public half at `/oidc/jwks`) | P-256 private JWK; rotating it invalidates outstanding tokens |
 | `WEBDAV_PEPPER` | app-password hashing for the WebDAV door | random |
 
-One-time setup, from a checkout of `main` with `wrangler` logged in (`account_id` is pinned in `wrangler.jsonc`). Values that are needed again are kept in a shell variable and echoed once so they can go into a password manager; piping `openssl` straight into `wrangler` loses them.
+One-time setup, from a checkout of `main` after `npm ci` and `npx cf auth login` (`accountId` is pinned in `cloudflare.config.ts`; `cf` does not use a Wrangler login). Values that are needed again are kept in a shell variable and echoed once so they can go into a password manager; piping `openssl` straight into `cf` loses them.
 
 ```sh
+# Reads the value from stdin.
+secret() { npx cf workers secrets update "$1" --worker dwk --type secret_text; }
+
 # Resources the bindings reference (the deploy fails until they exist).
-npx wrangler r2 bucket create dwk-blobs
-npx wrangler r2 bucket create dwk-media
-npx wrangler queues create dwk-webmention-verify
-npx wrangler queues create dwk-websub
-npx wrangler queues create dwk-microsub
+npx cf r2 buckets create --name dwk-blobs
+npx cf r2 buckets create --name dwk-media
+npx cf queues create --queue-name dwk-webmention-verify
+npx cf queues create --queue-name dwk-websub
+npx cf queues create --queue-name dwk-microsub
 
 # Random secrets whose value is never needed again.
 for name in TOKEN_SIGNING_KEY ATPROTO_JWT_SECRET WEBDAV_PEPPER; do
-  openssl rand -base64 32 | tr -d '\n' | npx wrangler secret put "$name"
+  openssl rand -base64 32 | tr -d '\n' | secret "$name"
 done
 
 # Random secrets that are also bearer tokens or passwords: keep the echoed values.
 for name in OWNER_TOKEN ACTIVITYPUB_PUBLISH_TOKEN ATPROTO_PASSWORD INTROSPECTION_TOKEN; do
   value=$(openssl rand -base64 32 | tr -d '\n'); echo "$name=$value"
-  printf '%s' "$value" | npx wrangler secret put "$name"
+  printf '%s' "$value" | secret "$name"
 done
 
 # ActivityPub actor keypair: files, not the interactive prompt, so the multi-line PEM stays intact.
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out ap.pem
 openssl pkey -in ap.pem -pubout -out ap.pub.pem
-npx wrangler secret put ACTIVITYPUB_PUBLIC_KEY_PEM < ap.pub.pem
-npx wrangler secret put ACTIVITYPUB_PRIVATE_KEY_PEM < ap.pem
+secret ACTIVITYPUB_PUBLIC_KEY_PEM < ap.pub.pem
+secret ACTIVITYPUB_PRIVATE_KEY_PEM < ap.pem
 rm ap.pem ap.pub.pem
 
 # ActivityPub FEP-8b32 integrity key (optional).
 node -e "crypto.subtle.generateKey({name:'Ed25519'},true,['sign']).then(async k=>process.stdout.write(JSON.stringify(await crypto.subtle.exportKey('jwk',k.privateKey))))" > ap-integrity.jwk
-npx wrangler secret put ACTIVITYPUB_INTEGRITY_KEY < ap-integrity.jwk
+secret ACTIVITYPUB_INTEGRITY_KEY < ap-integrity.jwk
 rm ap-integrity.jwk
 
 # VC issuer key.
 node -e "crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']).then(async k=>process.stdout.write(JSON.stringify(await crypto.subtle.exportKey('jwk',k.privateKey))))" > vc.jwk
-npx wrangler secret put VC_SIGNING_KEY < vc.jwk
+secret VC_SIGNING_KEY < vc.jwk
 rm vc.jwk
 
 # Solid-OIDC provider key (same one-liner, a separate key).
 node -e "crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']).then(async k=>process.stdout.write(JSON.stringify(await crypto.subtle.exportKey('jwk',k.privateKey))))" > oidc.jwk
-npx wrangler secret put OIDC_SIGNING_KEY < oidc.jwk
+secret OIDC_SIGNING_KEY < oidc.jwk
 rm oidc.jwk
 
 # After the first deploy with the secrets in place (a secret put redeploys; allow a few seconds):
@@ -149,15 +153,15 @@ rm oidc.jwk
 curl -X POST https://dwk.io/admin/init -H "Authorization: Bearer $OWNER_TOKEN"
 ```
 
-Each Preview holds its own copy of the five Durable Object namespaces, and the free plan allows 100 per account: past about 19 Previews, new ones fail to deploy (`code: 10067`). `.github/workflows/preview-cleanup.yml` deletes a PR's Preview when the PR is merged or closed (secret `CLOUDFLARE_API_TOKEN`, Workers Scripts: Edit, in the repository's `Cloudflare` environment); delete older ones by hand with `npx wrangler preview delete --name <branch> --skip-confirmation`.
+Each Preview holds its own copy of the five Durable Object namespaces, and the free plan allows 100 per account: past about 19 Previews, new ones fail to deploy (`code: 10067`). `.github/workflows/preview-cleanup.yml` deletes a PR's Preview when the PR is merged or closed (secret `CLOUDFLARE_API_TOKEN`, Workers Scripts: Edit, in the repository's `Cloudflare` environment); delete older ones by hand with `npx cf previews delete <branch> --worker dwk --force`.
 
-Previews do not inherit production secrets. Set a Preview's own with `npx wrangler preview secret put <NAME> --name <branch>` (same `<` / `printf` forms as above), or once for every future Preview with `npx wrangler preview base-config secret put <NAME>`.
+Previews do not inherit production secrets. Set a Preview's own when you deploy it by hand: `npx cf previews deploy --secrets-file <file>` (JSON or `.env` format), or set them once for every future Preview in the dashboard ([Settings → Variables and secrets → **Previews Base**](https://developers.cloudflare.com/workers/previews/configuration/#dashboard-configuration)); `cf` 1.3 has no command for that.
 
 ## Testing
 
 - Unit tests import `worker/` modules directly; integration tests drive the whole Worker through `SELF.fetch` with local D1 seeded via the packages' own stores. Local D1 persists across tests, so call `resetD1()` (`test/reset.ts`) in `beforeEach`.
-- Test secrets are fixed values in `miniflare.bindings` (`vitest.config.ts`: `TOKEN_SIGNING_KEY`, `INTROSPECTION_TOKEN`, `OIDC_SIGNING_KEY`); tests that need keypairs (`test/syndication.test.ts`) generate them and pass their own `env`. No secret file is needed, locally or in CI. The suite is hermetic: wrangler would otherwise fill the test `env` from a local `.dev.vars` or `.env` (GPG key and API token included), so `vitest.config.ts` turns `.env` loading off and blanks every key a `.dev.vars` defines.
-- `cloudflare:test` is typed by the minimal `test/cloudflare-test.d.ts`, not `@cloudflare/workers-types`: installing that package makes the `@dwk` packages' binding types disagree in `worker/env.ts`.
+- Test secrets are fixed values in `miniflare.bindings` (`vitest.config.ts`: `TOKEN_SIGNING_KEY`, `INTROSPECTION_TOKEN`, `OIDC_SIGNING_KEY`); tests that need keypairs (`test/syndication.test.ts`) generate them and pass their own `env`. No secret file is needed, locally or in CI. The suite is hermetic: the plugin would otherwise fill the test `env` from a local `.dev.vars` or `.env` (GPG key and API token included), so `vitest.config.ts` turns `.env` loading off and blanks every key a `.dev.vars` defines.
+- `cloudflare:test` is typed by the minimal `test/cloudflare-test.d.ts`, not `@cloudflare/workers-types`: the real types make the `@dwk` packages' binding types disagree in `worker/env.ts`. `cf` installs that package, so `worker/cloudflare-workers.d.ts` replaces it with an untyped module.
 - Spy on `env.WEBSUB_QUEUE.send` (see `test/publish.test.ts`) so the hub's queue consumer doesn't fetch the real dwk.io.
 - With npm 10, `npm install` of vitest packages fails with `Cannot read properties of null (reading 'edgesOut')` (an arborist bug); use `npx npm@11 install …`. `npm ci` is unaffected.
 

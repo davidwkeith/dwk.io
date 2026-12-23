@@ -16,12 +16,12 @@ npm run dev          # Astro dev server with live reload (does not run the Worke
 npm run check        # Type-check the site, the Worker, and the tests
 npm run build        # Production build (outputs to dist/)
 npm run preview      # Preview the production build
-npx wrangler dev     # Run the Worker locally on the last build
+npm run dev:worker   # Run the Worker locally on the last build
 npm test             # Build, then run the Worker tests
 npm run deploy       # Build and deploy to Cloudflare Workers
 ```
 
-For `npx wrangler dev`, copy [`.dev.vars.example`](.dev.vars.example) to `.dev.vars` and set the secrets.
+For `npm run dev:worker`, copy [`.dev.vars.example`](.dev.vars.example) to `.dev.vars` and set the secrets.
 Each push to `main` deploys automatically, so you do not usually need `npm run deploy`.
 
 At the end of each build, [`src/integrations/postbuild.ts`](src/integrations/postbuild.ts):
@@ -34,7 +34,7 @@ At the end of each build, [`src/integrations/postbuild.ts`](src/integrations/pos
 The build signs the file, so `GPG_PRIVATE_KEY` (and `GPG_PASSPHRASE`, if the key has one) must be **build**
 secrets: Cloudflare dashboard → Workers → `dwk` → Settings → Build →
 [Build variables and secrets](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/#build-variables-and-secrets).
-Runtime secrets (`wrangler secret put`) are visible only to `worker.ts` and do not work here. If the key is
+Runtime secrets (`cf workers secrets update`) are visible only to `worker.ts` and do not work here. If the key is
 missing, the Cloudflare build of `main` fails, and other builds skip the signature.
 
 A build variable can hold at most [5 KB](https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/#definitions),

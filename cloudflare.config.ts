@@ -1,0 +1,82 @@
+// The Worker's configuration for `cf` (Cloudflare's CLI): name, bindings,
+// triggers and Durable Objects. Build settings are in `wrangler.config.ts`.
+// https://developers.cloudflare.com/cf/projects/cloudflare-config/
+import { bindings, defineConfig, exports, triggers } from "cf/config";
+
+// The D1 free-plan database limit is maxed out, so every D1 binding points at
+// the one `dwk-indieauth` database: each package creates its own tables there
+// (names checked disjoint across the cohort), so sharing is safe.
+const d1 = () => bindings.d1({ name: "dwk-indieauth", id: "1c0d0b8a-87e3-4858-89f9-0fea65dedf3f" });
+
+// Async work: Webmention verification, WebSub fan-out, Microsub polling.
+// worker.ts dispatches each batch on these names.
+const QUEUES = ["dwk-webmention-verify", "dwk-websub", "dwk-microsub"] as const;
+
+export default defineConfig(({ isPreview }) => ({
+  // Pins cf to this account when a login can reach several.
+  accountId: "a512f9f4b2868e12e6ad44a191fd5b96",
+  worker: {
+    name: "dwk",
+    entrypoint: "./worker.ts",
+    compatibilityDate: "2026-02-18",
+    compatibilityFlags: ["nodejs_compat"],
+    assets: {
+      htmlHandling: "auto-trailing-slash",
+      notFoundHandling: "404-page",
+      runWorkerFirst: true,
+    },
+    // Mirrors the dashboard's Observability settings so deploys don't revert
+    // them. Traffic is low enough to keep every request (sampling rate 1 = 100%).
+    observability: {
+      logs: { enabled: true, headSamplingRate: 1, invocationLogs: true, persist: true },
+      traces: { enabled: true, headSamplingRate: 1, persist: true },
+      issues: { enabled: true },
+    },
+    // Every @dwk/workers endpoint package is composed into this Worker
+    // (worker.ts + worker/). Each binding below is one a package's Env fragment
+    // declares; the secrets are listed in CLAUDE.md. Previews get the same
+    // bindings: the D1 database, the R2 buckets and the queues are shared with
+    // production.
+    env: {
+      ASSETS: bindings.assets(),
+      ACCESS_TEAM_DOMAIN: bindings.text("dwk-io.cloudflareaccess.com"),
+      ACCESS_AUD: bindings.text("62980e775a5f75c44ba9b496086f9aaf18a5d6d50b2622c5ca402ce77b721a24"),
+      // Blob bodies for the pods / atproto (BLOBS) and Micropub media (MEDIA).
+      BLOBS: bindings.r2({ name: "dwk-blobs" }),
+      MEDIA: bindings.r2({ name: "dwk-media" }),
+      AUTH_DB: d1(),
+      WEBMENTION_INBOX: d1(),
+      MICROPUB_DB: d1(),
+      MICROSUB_DB: d1(),
+      WEBSUB_DB: d1(),
+      VC_STATUS_DB: d1(),
+      GC_DB: d1(),
+      WEBMENTION_QUEUE: bindings.queue({ name: "dwk-webmention-verify" }),
+      WEBSUB_QUEUE: bindings.queue({ name: "dwk-websub" }),
+      MICROSUB_QUEUE: bindings.queue({ name: "dwk-microsub" }),
+      // Caps abuse of the public POST /webmention endpoint, which triggers an
+      // outbound fetch per accepted request. The namespace is an arbitrary
+      // account-unique id, not a created resource.
+      WEBMENTION_RATE_LIMITER: bindings.rateLimit({ namespace: "1", simple: { limit: 30, period: 60 } }),
+    },
+    // The Durable Objects the packages ship, re-exported from worker.ts, which
+    // reaches them through `ctx.exports` (worker/objects.ts). Don't bind them in
+    // `env` as well: a `bindings.durableObject()` in a Preview calls the
+    // production objects, while `ctx.exports` gives each Preview its own.
+    // https://developers.cloudflare.com/workers/previews/resources/#use-cf-configuration
+    exports: {
+      ActivityPubObject: exports.durableObject({ storage: "sqlite" }),
+      SolidPodObject: exports.durableObject({ storage: "sqlite" }),
+      RemoteStorageObject: exports.durableObject({ storage: "sqlite" }),
+      WebAuthnObject: exports.durableObject({ storage: "sqlite" }),
+      AtprotoRepoObject: exports.durableObject({ storage: "sqlite" }),
+    },
+    // Production's Worker runs the queue consumers and the cron; a Preview can't.
+    // The cron: R2 orphan-blob GC for the pods, the Microsub feed poller, WebSub
+    // publish pings for changed feeds, and webmentions for new/edited/deleted
+    // posts (worker.ts `scheduled`).
+    triggers: isPreview
+      ? []
+      : [triggers.scheduled({ schedule: "*/15 * * * *" }), ...QUEUES.map((name) => triggers.queue({ name }))],
+  },
+}));

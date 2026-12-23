@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as config from "../worker/config";
 import type { Ctx, Env } from "../worker/env";
 import { siteFetch } from "../worker/mounts";
+import { withObjects } from "../worker/objects";
 import { resetD1 } from "./reset";
 
 function pem(label: string, der: ArrayBuffer) {
@@ -23,7 +24,7 @@ async function actorEnv(): Promise<Env> {
     ["sign", "verify"],
   )) as CryptoKeyPair;
   return {
-    ...env,
+    ...withObjects(env),
     ACTIVITYPUB_PUBLISH_TOKEN: "test-publish-token",
     ACTIVITYPUB_PUBLIC_KEY_PEM: pem("PUBLIC KEY", (await crypto.subtle.exportKey("spki", keys.publicKey)) as ArrayBuffer),
     ACTIVITYPUB_PRIVATE_KEY_PEM: pem("PRIVATE KEY", (await crypto.subtle.exportKey("pkcs8", keys.privateKey)) as ArrayBuffer),

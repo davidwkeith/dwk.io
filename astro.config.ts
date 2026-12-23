@@ -1,6 +1,7 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import postbuild from './src/integrations/postbuild';
+import workerBuild from './src/integrations/worker-build';
 
 export default defineConfig({
   site: 'https://dwk.io',
@@ -18,7 +19,9 @@ export default defineConfig({
     // The Worker renders posts into /post-shell/; it isn't a page of its own.
     // It serves the posts' own sitemap (worker/site.ts), listed in the index here.
     sitemap({ filter: (page) => !page.includes('/post-shell/'), customSitemaps: ['https://dwk.io/sitemap-posts.xml'] }),
-    // Keep last so it sees every file the other integrations write.
+    // Keep after the others so it sees every file they write.
     postbuild(),
+    // Keep last: it copies the finished dist/ into the Build Output for `cf`.
+    workerBuild(),
   ],
 });

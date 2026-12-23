@@ -27,13 +27,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # The Worker name and account_id come from wrangler.jsonc.
+      # The account comes from cloudflare.config.ts.
       - name: Delete the Preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
-          if ! out=$(npx wrangler preview delete --name "$BRANCH" --skip-confirmation 2>&1); then
+          if ! out=$(npx cf previews delete "$BRANCH" --worker dwk --force 2>&1); then
             echo "$out"
             # A branch whose Preview was never built, or already deleted, is not an error.
             if grep -qiE "not (be )?found|does not exist" <<<"$out"; then

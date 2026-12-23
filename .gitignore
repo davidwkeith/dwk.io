@@ -7,11 +7,12 @@ dist/
 *.log
 *.tmp
 .wrangler/
+.cloudflare/
 .superpowers/
 .worktrees/
 .claude/.dev.vars
 
-# Local Worker secrets for `wrangler dev`
+# Local Worker secrets for `npm run dev:worker`
 .dev.vars
 
 # Mastodon data exports and scripts/refollow.mjs state (personal data)

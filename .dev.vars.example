@@ -1,12 +1,13 @@
-# Local Worker secrets for `npx wrangler dev`. Copy to `.dev.vars` (gitignored)
-# and fill in. Production uses `npx wrangler secret put <NAME>`; CLAUDE.md →
-# "Secrets" has what each one does and the commands that generate them.
-# Build-time and deploy variables (GPG key, wrangler auth) are in `.env.example`.
+# Local Worker secrets for `npm run dev:worker`. Copy to `.dev.vars` (gitignored)
+# and fill in. Production uses
+# `npx cf workers secrets update <NAME> --worker dwk --type secret_text`;
+# CLAUDE.md → "Secrets" has what each one does and the commands that generate them.
+# Build-time and deploy variables (GPG key, Cloudflare auth) are in `.env.example`.
 #
 # A mount whose secret is empty answers 503 `not_configured`; only
 # TOKEN_SIGNING_KEY is needed for the site to serve. Random values:
 # `openssl rand -base64 32`. Multi-line PEMs go in double quotes with real
-# line breaks. ACCESS_TEAM_DOMAIN/ACCESS_AUD are vars in wrangler.jsonc.
+# line breaks. ACCESS_TEAM_DOMAIN/ACCESS_AUD are in cloudflare.config.ts.
 
 TOKEN_SIGNING_KEY=
 # Owner bearer: /admin/init (run once against local D1), /webmention/send,

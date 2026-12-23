@@ -1,3 +1,6 @@
+// TEMPORARY: cloudflare.config.ts replaces this file. Workers Builds still runs
+// `wrangler deploy` and `wrangler preview`, which read only this one. Keep the
+// two the same, and delete this file after the build settings use `cf`.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "dwk",
@@ -38,9 +41,6 @@
   // declares; the secrets are listed in CLAUDE.md.
   "compatibility_flags": ["nodejs_compat"],
   // The Durable Objects the packages ship, re-exported from worker.ts.
-  // ActivityPubObject was registered on the live Worker first (tag "v1", from
-  // a test deploy); the other four follow in "v2". If a deploy warns that the
-  // Worker's migration tag was not found here, rename "v1" to the tag named.
   "durable_objects": {
     "bindings": [
       { "name": "ACTOR", "class_name": "ActivityPubObject" },
@@ -50,13 +50,15 @@
       { "name": "REPO", "class_name": "AtprotoRepoObject" }
     ]
   },
-  "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["ActivityPubObject"] },
-    {
-      "tag": "v2",
-      "new_sqlite_classes": ["SolidPodObject", "RemoteStorageObject", "WebAuthnObject", "AtprotoRepoObject"]
-    }
-  ],
+  // Same lifecycle declaration as cloudflare.config.ts. After a deploy with
+  // `exports`, Cloudflare refuses the older `migrations` array.
+  "exports": {
+    "ActivityPubObject": { "type": "durable-object", "storage": "sqlite" },
+    "SolidPodObject": { "type": "durable-object", "storage": "sqlite" },
+    "RemoteStorageObject": { "type": "durable-object", "storage": "sqlite" },
+    "WebAuthnObject": { "type": "durable-object", "storage": "sqlite" },
+    "AtprotoRepoObject": { "type": "durable-object", "storage": "sqlite" }
+  },
   // Blob bodies for the pods / atproto (BLOBS) and Micropub media (MEDIA).
   "r2_buckets": [
     { "binding": "BLOBS", "bucket_name": "dwk-blobs" },
