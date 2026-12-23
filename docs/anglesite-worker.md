@@ -1,0 +1,102 @@
+# Move dwk.io to Anglesite's Worker
+
+DWK decided on December 23, 2026 that dwk.io will use the Worker that
+[Anglesite](https://github.com/Anglesite/Anglesite) configures, and not its own. This page says what
+each part becomes, what must not be lost, and how each step is tested and undone.
+
+It compares `worker/` here with
+[the template's Worker](https://github.com/Anglesite/Anglesite/blob/23f2f830b5448bcbe54c5a2e6bb7d6ac2cbb1529/Resources/Template/worker/worker.ts)
+and [the configuration that the app writes](https://github.com/Anglesite/Anglesite/blob/23f2f830b5448bcbe54c5a2e6bb7d6ac2cbb1529/Sources/AnglesiteCore/Cloudflare/WorkerComposition.swift).
+Both use the same versions of the `@dwk` packages that they have in common. So the stored data has the
+same format, and the move is about addresses, names and missing parts.
+
+## What must not be lost
+
+| What | Where it is | What would lose it | How it is kept |
+| --- | --- | --- | --- |
+| Followers, following, inbox and outbox | The `ActivityPubObject` Durable Object of the Worker `dwk`, under the name `https://dwk.io/users/dwk` | A new Worker name, a new class name, or the template's fixed address `/users/site`: each one gives an empty object | The same Worker, the same class, and a setting for the actor's address in Anglesite |
+| The actor's address | `/users/dwk` | The same as above. Mastodon does not move followers without a new `Move` | The same setting |
+| Deliveries from other servers | `/inbox`, the shared inbox that the actor's document names | The template uses `/inbox` for messages from visitors, and has no shared inbox. Servers keep the old address for some time | The template must accept ActivityPub deliveries at `/inbox` |
+| The signing key | `ACTIVITYPUB_PRIVATE_KEY_PEM` and `ACTIVITYPUB_PUBLIC_KEY_PEM`. Cloudflare does not show the value of a secret | The template reads `AP_PRIVATE_KEY` and `AP_PUBLIC_KEY`, and the app makes its own pair | Step 2 passes the present key under the new names. Step 3 changes to the app's key: see below |
+| Webmentions, posts, IndieAuth tokens, Microsub channels | The D1 database `dwk-indieauth` | The app makes a new database, `dwk-social` | The app must use the database that exists |
+| Photos sent with Micropub | The R2 bucket `dwk-media` | Nothing: the app uses the same name | |
+| Webmentions that wait for a check | The queue `dwk-webmention-verify` | The template reads only queues whose name ends in `-webmention`. It takes messages from others and drops them | A new queue, `dwk-webmention`. Let the old one become empty first |
+| One actor, not two | `worker.ts` sends `www.dwk.io` to `dwk.io` | The template uses the address of each request, so `www.dwk.io` would become a second actor | A redirect in the template, or a Cloudflare redirect rule |
+
+The names of the two other queues (`dwk-websub`, `dwk-microsub`) already agree.
+
+### The signing key
+
+Other servers save the actor's public key. When a signature does not agree,
+[Mastodon gets the key again](https://github.com/mastodon/mastodon/blob/main/app/controllers/concerns/signature_verification.rb)
+and then accepts it. So a new key at the same address does not lose followers there. Other server
+software was not checked. Change the key alone, not together with other changes, and send one test
+post before more posts.
+
+The Worker already has secrets with the names `AP_PRIVATE_KEY`, `AP_PUBLIC_KEY` and
+`AP_PUBLISH_TOKEN`. This repo never used them, so they are possibly a different key. Do not use them
+as they are.
+
+## What each endpoint becomes
+
+| Now | In the template | Result |
+| --- | --- | --- |
+| `/.well-known/webfinger` | The same | Only `acct:` addresses resolve, not `https://dwk.io/`. No remoteStorage link |
+| `/users/dwk*`, NodeInfo | `/users/site*` | **Blocks the move** until the address is a setting |
+| `/inbox` (shared inbox) | Messages from visitors | **Blocks the move** |
+| `/auth/{authorize,token,revocation}` | `/authorize`, `/token`, `/revocation` | Apps must sign in again. Update the links in `src/data/site.ts` |
+| `/auth/login` with Cloudflare Access | A page that asks for the owner's password (`INDIEAUTH_OWNER_PASSWORD`) | A different way to sign in |
+| `/auth/introspect` | None | Removed |
+| `/micropub`, `/media` | The same, but it accepts only DPoP tokens | **Blocks the move** for apps such as Quill, which use Bearer tokens |
+| `/microsub` | The same, but only DPoP tokens. It polls each hour, not each 15 minutes | As for Micropub |
+| `/webmention` | The same. No limit for each address | Received webmentions are the same data |
+| `/websub` | The same | The topics change |
+| `/api/v1`, `/api/v2`, `/oauth/*` (Mastodon apps) | None. The app's catalog lists it, but the template has no code for it | **Blocks the move**: Mastodon apps would stop |
+| `/.well-known/host-meta` | None. In the catalog only | Older fediverse servers use it |
+| `/oidc/*`, `/profile/card` | `/oidc/*`, but nothing serves `/profile/card` | Make `/profile/card` a static file |
+| `/pod`, `/dav` | The same paths, but one pod at the site's root | The present pods stay stored, and nothing shows them |
+| `/storage`, `/webauthn`, `/credentials`, `/xrpc` | None. In the catalog only | For tests only. Removed, unless DWK wants them |
+| Posts at `/posts/<slug>`, shown at once | The app pulls new posts into git, and they show after the next publish | A different way to publish. There are no public posts now |
+| Webmentions put in the page by the Worker | The app pulls them into git (`data/interactions/`) | The component on the page changes |
+| Outgoing webmentions, fediverse replies on posts (cron) | The app does this, not a cron | It occurs when the app is open |
+
+## Steps
+
+Each step is a different change. Do not start one before the one above it is live and tested.
+
+1. **Anglesite.** Add what "Blocks the move" above names, and let the app take over a Worker that
+   exists: its name, D1 database, bucket and queues.
+2. **The code.** Replace `worker/` here with the template's, and keep `cloudflare.config.ts`.
+   Workers Builds continues to publish. Keep all five Durable Object classes in the code and in
+   `exports`, also those that nothing uses.
+3. **The app publishes.** Turn off Workers Builds, then publish from Anglesite. This must wait for
+   [Anglesite's change to `cf`](https://github.com/Anglesite/Anglesite/issues/2081): this Worker uses
+   `exports`, and Cloudflare
+   [does not let it go back](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/#constraints-and-limitations)
+   to the `migrations` that the app writes now. Here the signing key changes.
+4. **Clean up.** Delete the classes, secrets, queue and bucket that nothing uses. A deleted class
+   [loses its data permanently](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/#delete-a-durable-object-class).
+
+## Tests before a step is live
+
+- `test/identity.test.ts` must pass with no change but the names of the secrets. It checks the actor's
+  address, key address, inboxes, handle and old account, the followers stored under that address, and
+  the redirect from `www`.
+- Use `npm run dev:worker` for tests that write. A branch preview has its own Durable Objects, but it
+  writes to the **live** D1 database, bucket and queues.
+- Before and after, compare the number of followers at `/users/dwk/followers` and the number of rows
+  in the D1 tables.
+- After, from a test account: follow, reply, and see that a new post arrives. Then sign in with a
+  Micropub app and a Mastodon app.
+
+## How to undo a step
+
+- Before each step, write down the
+  [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) bookmark of
+  `dwk-indieauth`, and the ID of the live Worker version.
+- **Step 2:** go back to that version. Cloudflare
+  [does not go back past a change of the Durable Object classes](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/#constraints-and-limitations),
+  so step 2 changes none of them. Data that arrived after the step stays in the object.
+- **Step 3:** turn on Workers Builds again and deploy `main`. The secrets with the old names stay until
+  step 4, so the old key can come back.
+- **Step 4** cannot be undone.

@@ -4,11 +4,12 @@ DWK's home page: projects, posts, and a CV, plus the IndieWeb and fediverse endp
 
 ## Anglesite
 
-- **Today:** Anglesite does not build, edit, or deploy this site. The repo has the files that the app needs to open it, but the app's dependency sync must first be corrected. This repo was not made from [Anglesite's site template](https://github.com/Anglesite/Anglesite/tree/main/Resources/Template): the content collections, `src/data/`, and `worker/` are its own.
+- **Today:** Anglesite can open this site, but it does not build or deploy it. This repo was not made from [Anglesite's site template](https://github.com/Anglesite/Anglesite/tree/main/Resources/Template): the content collections, `src/data/`, and `worker/` are its own.
 - **Shared code:** Anglesite composes the Worker of each site from the same [`@dwk` packages](https://github.com/davidwkeith/workers) ([how](https://github.com/Anglesite/Anglesite/blob/main/docs/architecture.md#first-party-infrastructure)). A package fault that you find here can thus also affect Anglesite sites.
 - **Package format:** Anglesite opens a site only if it has `.site-config` and `astro.config.ts`. The build here does not read `.site-config`. Keep `CF_PROJECT_NAME=dwk` in it: Anglesite then sees that this Worker exists and does not replace it.
 - **App-owned files:** `scripts/anglesite-harness.ts`, `scripts/editor-write-reload.ts`, `scripts/component-harness.ts` and `scripts/harness/` are exact copies from the template, for the editors in `astro dev`. Do not edit them. Anglesite restores them, and adds the rest of its `scripts/` and `src/lib/`, when it opens the site.
-- **Decided:** `dwk.io` keeps its own Worker. Do not publish the site from Anglesite until Anglesite can leave a site's own Worker alone.
+- **Decided (Dec 23, 2026):** `dwk.io` will use the Worker that Anglesite configures, not its own. [`docs/anglesite-worker.md`](docs/anglesite-worker.md) has the steps, what must not be lost, and the tests. Do not publish the site from Anglesite before step 3 there. `test/identity.test.ts` holds the addresses and data that must stay the same: do not change it to make a new Worker pass.
+- **Profile in two places:** `.site-config` (`AP_*`) and `anglesite.json` repeat the fediverse profile from `src/data/site.ts` for Anglesite's Worker. Change them together.
 - **Not decided:** what else the alpha test changes here (the build, the content model). Ask DWK before you change the site to agree with Anglesite.
 
 ## Commands

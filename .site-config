@@ -3,10 +3,15 @@
 SITE_NAME=DWK's Cyber Home
 LANG=en
 SITE_URL=https://dwk.io
-# The Worker in cloudflare.config.ts. This repo publishes it, not Anglesite.
+# The Worker in cloudflare.config.ts. Workers Builds publishes it until the move in docs/anglesite-worker.md is complete.
 CF_PROJECT_NAME=dwk
 # The domain is already on that Worker. Without these, a publish from Anglesite records a workers.dev address.
 DOMAIN=dwk.io
 CF_DOMAIN_ATTACHED=dwk.io
 # The build signs src/pages/.well-known/security.txt.ts, so Anglesite must not generate the file.
 SECURITY_TXT_MODE=manual
+# The fediverse profile, for Anglesite's Worker. The bio, banner and links are in anglesite.json.
+# test/identity.test.ts checks that both files agree with src/data/.
+AP_USERNAME=dwk
+AP_ICON=/icon-512.png
+AP_ALSO_KNOWN_AS=https://xn--4t8h.dwk.io/users/dwk
