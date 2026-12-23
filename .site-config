@@ -1,0 +1,12 @@
+# Anglesite (https://github.com/Anglesite/Anglesite) needs this file to open the site.
+# The site's own build does not read it: change the site's data in src/data/site.ts.
+SITE_NAME=DWK's Cyber Home
+LANG=en
+SITE_URL=https://dwk.io
+# The Worker in cloudflare.config.ts. This repo publishes it, not Anglesite.
+CF_PROJECT_NAME=dwk
+# The domain is already on that Worker. Without these, a publish from Anglesite records a workers.dev address.
+DOMAIN=dwk.io
+CF_DOMAIN_ATTACHED=dwk.io
+# The build signs src/pages/.well-known/security.txt.ts, so Anglesite must not generate the file.
+SECURITY_TXT_MODE=manual

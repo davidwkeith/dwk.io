@@ -1,5 +1,6 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
+import anglesiteHarness from './scripts/anglesite-harness';
 import postbuild from './src/integrations/postbuild';
 import workerBuild from './src/integrations/worker-build';
 
@@ -16,6 +17,8 @@ export default defineConfig({
     syntaxHighlight: false,
   },
   integrations: [
+    // Anglesite's block and component editors. It does nothing outside `astro dev`.
+    anglesiteHarness(),
     // The Worker renders posts into /post-shell/; it isn't a page of its own.
     // It serves the posts' own sitemap (worker/site.ts), listed in the index here.
     sitemap({ filter: (page) => !page.includes('/post-shell/'), customSitemaps: ['https://dwk.io/sitemap-posts.xml'] }),

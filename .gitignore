@@ -3,7 +3,9 @@ dist/
 .astro/
 .cache/
 .DS_Store
-.env
+# `.env.schema` has names only, no values. Anglesite looks for these two lines.
+.env*
+!/.env.schema
 *.log
 *.tmp
 .wrangler/

@@ -46,5 +46,5 @@ gpg --armor --export-options export-minimal --export-filter keep-uid='mbox = me@
   --export-secret-subkeys '859CD007DE0F1C29!' | base64 | tr -d '\n' | pbcopy
 ```
 
-For a local build, put the same values in `.env` (template: [`.env.example`](.env.example)). There, you can
+For a local build, put the same values in `.env` (template: [`.env.schema`](.env.schema)). There, you can
 also use the armored key as it is, but put it in double quotes: without them, only its first line is read.

@@ -4,9 +4,12 @@ DWK's home page: projects, posts, and a CV, plus the IndieWeb and fediverse endp
 
 ## Anglesite
 
-- **Today:** Anglesite does not build, edit, or deploy this site. This repo was not made from [Anglesite's site template](https://github.com/Anglesite/Anglesite/tree/main/Resources/Template): the content collections, `src/data/`, and `worker/` are its own.
+- **Today:** Anglesite does not build, edit, or deploy this site. The repo has the files that the app needs to open it, but the app's dependency sync must first be corrected. This repo was not made from [Anglesite's site template](https://github.com/Anglesite/Anglesite/tree/main/Resources/Template): the content collections, `src/data/`, and `worker/` are its own.
 - **Shared code:** Anglesite composes the Worker of each site from the same [`@dwk` packages](https://github.com/davidwkeith/workers) ([how](https://github.com/Anglesite/Anglesite/blob/main/docs/architecture.md#first-party-infrastructure)). A package fault that you find here can thus also affect Anglesite sites.
-- **Not decided:** what the alpha test changes here (the build, the content model, the Worker). Ask DWK before you change the site to agree with Anglesite.
+- **Package format:** Anglesite opens a site only if it has `.site-config` and `astro.config.ts`. The build here does not read `.site-config`. Keep `CF_PROJECT_NAME=dwk` in it: Anglesite then sees that this Worker exists and does not replace it.
+- **App-owned files:** `scripts/anglesite-harness.ts`, `scripts/editor-write-reload.ts`, `scripts/component-harness.ts` and `scripts/harness/` are exact copies from the template, for the editors in `astro dev`. Do not edit them. Anglesite restores them, and adds the rest of its `scripts/` and `src/lib/`, when it opens the site.
+- **Decided:** `dwk.io` keeps its own Worker. Do not publish the site from Anglesite until Anglesite can leave a site's own Worker alone.
+- **Not decided:** what else the alpha test changes here (the build, the content model). Ask DWK before you change the site to agree with Anglesite.
 
 ## Commands
 

@@ -2,7 +2,7 @@
 # and fill in. Production uses
 # `npx cf workers secrets update <NAME> --worker dwk --type secret_text`;
 # CLAUDE.md → "Secrets" has what each one does and the commands that generate them.
-# Build-time and deploy variables (GPG key, Cloudflare auth) are in `.env.example`.
+# Build-time and deploy variables (GPG key, Cloudflare auth) are in `.env.schema`.
 #
 # A mount whose secret is empty answers 503 `not_configured`; only
 # TOKEN_SIGNING_KEY is needed for the site to serve. Random values:
