@@ -220,8 +220,15 @@ export function activitypub(env: Env): ActivityPubConfig {
       discoverable: true,
       // The Mastodon account this actor is the `Move` target of.
       alsoKnownAs: site.identity.fediverse.alsoKnownAs,
-      // Profile fields; the site links back with rel="me", so Mastodon shows it verified.
-      fields: [{ name: "Website", value: me }],
+      // The old Mastodon account's profile fields. Mastodon shows a link verified when
+      // the page it names links back to `url` with rel="me" (the site's footer does) and
+      // the link's text equals its href, which needs workers#636.
+      fields: [
+        { name: "Me", value: me },
+        { name: "Blog", value: site.social.blog },
+        { name: "Gravatar", value: site.identity.fediverse.gravatar },
+        { name: "Keybase", value: site.social.keybase },
+      ],
     },
     publicKeyPem: requireSecret(env, "ACTIVITYPUB_PUBLIC_KEY_PEM"),
     privateKeyPem: env.ACTIVITYPUB_PRIVATE_KEY_PEM,

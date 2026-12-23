@@ -54,6 +54,7 @@ export const site = {
     fediverse: {
       handle: "dwk",
       bio: "<p>Former engineer at Apple, Nest, Google, and Tara AI. Now supporting AP CS education, non-profits, leftist political candidates, and open source.</p><p>AI is a tool exploited by capitalists. Don’t hate the tool; hate the system.</p>",
+      gravatar: "https://gravatar.com/pleasantlyd3d4dc66b9",
       // Accounts this actor migrated from: Mastodon's `Move` requires the
       // origin's actor IRI here before it redirects followers.
       alsoKnownAs: ["https://xn--4t8h.dwk.io/users/dwk"],

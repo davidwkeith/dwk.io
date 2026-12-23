@@ -1,6 +1,9 @@
 ---
 import { site } from '../data/site';
 import { schema } from '../data/schema';
+
+// The author link's trailing slash matters: Mastodon verifies the actor's "Me"
+// field only if a rel="me" link here is exactly the actor's `url` (worker/config.ts).
 ---
 
 <footer>
@@ -16,7 +19,7 @@ import { schema } from '../data/schema';
   <p>
     <a property="dct:title" rel="cc:attributionURL" href={site.url}>{site.title}</a>
     {' '}by{' '}
-    <a rel="cc:attributionURL dct:creator author me" property="cc:attributionName" href={schema.author.url}>{schema.author.name}</a>
+    <a rel="cc:attributionURL dct:creator author me" property="cc:attributionName" href={`${site.url}/`}>{schema.author.name}</a>
     {' '}is licensed under{' '}
     <a href="https://creativecommons.org/licenses/by/4.0/?ref=chooser-v1" target="_blank" rel="license noopener noreferrer" class="license">
       Creative Commons Attribution 4.0 International

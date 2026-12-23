@@ -25,15 +25,25 @@ describe("actor", () => {
     expect(config.actor.alsoKnownAs).toEqual(["https://xn--4t8h.dwk.io/users/dwk"]);
   });
 
-  it("lists the site as a rel=me Website field, which the site links back to", async () => {
+  it("lists the old account's profile fields as rel=me links, and the site links back to the actor's url", async () => {
     const config = activitypub({ ACTIVITYPUB_PUBLIC_KEY_PEM: "test-pem" } as Env);
     const doc = buildActorDocument(deriveIris(config.baseUrl, "dwk"), config.actor, "test-pem");
+    const field = (name: string, href: string, label: string) => ({
+      type: "PropertyValue",
+      name,
+      value: `<a href="${href}" rel="me nofollow noopener" target="_blank">${label}</a>`,
+    });
     expect(doc.attachment).toEqual([
-      { type: "PropertyValue", name: "Website", value: '<a href="https://dwk.io/" rel="me nofollow noopener" target="_blank">dwk.io</a>' },
+      field("Me", "https://dwk.io/", "dwk.io"),
+      field("Blog", "https://pulletsforever.com/", "pulletsforever.com"),
+      field("Gravatar", "https://gravatar.com/pleasantlyd3d4dc66b9", "gravatar.com/pleasantlyd3d4dc66b9"),
+      field("Keybase", "https://keybase.io/dwkeith", "keybase.io/dwkeith"),
     ]);
-    // Mastodon marks the field verified when the page links back to the actor's url with rel="me".
+    // Mastodon marks a field verified when the page has a rel="me" link whose href
+    // equals the actor's url, trailing slash included.
+    expect(config.actor.url).toBe("https://dwk.io/");
     const home = await (await SELF.fetch("https://dwk.io/")).text();
-    expect(home).toMatch(/<a rel="[^"]*\bme\b[^"]*"[^>]*href="https:\/\/dwk\.io"/);
+    expect(home).toMatch(/<a rel="[^"]*\bme\b[^"]*"[^>]*href="https:\/\/dwk\.io\/"/);
   });
 });
 
