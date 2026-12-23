@@ -52,7 +52,7 @@ as they are.
 | `/webmention` | The same. No limit for each address | Received webmentions are the same data |
 | `/websub` | The same | The topics change |
 | `/api/v1`, `/api/v2`, `/oauth/*` (Mastodon apps) | None. The app's catalog lists it, but the template has no code for it | **Blocks the move**: Mastodon apps would stop |
-| `/.well-known/host-meta` | None. In the catalog only | Older fediverse servers use it |
+| `/.well-known/host-meta` | None. In the catalog only | Removed. [No current fediverse server needs it](https://github.com/Anglesite/Anglesite/issues/1242) |
 | `/oidc/*`, `/profile/card` | `/oidc/*`, but nothing serves `/profile/card` | Make `/profile/card` a static file |
 | `/pod`, `/dav` | The same paths, but one pod at the site's root | The present pods stay stored, and nothing shows them |
 | `/storage`, `/webauthn`, `/credentials`, `/xrpc` | None. In the catalog only | For tests only. Removed, unless DWK wants them |
