@@ -216,13 +216,14 @@ export function activitypub(env: Env): ActivityPubConfig {
       name: schema.author.name,
       summary: site.identity.fediverse.bio,
       icon: schema.author.image,
+      image: site.identity.fediverse.header,
       url: me,
       discoverable: true,
       // The Mastodon account this actor is the `Move` target of.
       alsoKnownAs: site.identity.fediverse.alsoKnownAs,
       // The old Mastodon account's profile fields. Mastodon shows a link verified when
       // the page it names links back to `url` with rel="me" (the site's footer does) and
-      // the link's text equals its href, which needs workers#636.
+      // the link's text equals its href.
       fields: [
         { name: "Me", value: me },
         { name: "Blog", value: site.social.blog },
@@ -249,6 +250,7 @@ export function mastodonApi(env: Env): Omit<MastodonApiConfig, "backend"> {
       note: site.identity.fediverse.bio,
       url: me,
       avatar: schema.author.image,
+      header: site.identity.fediverse.header,
       // First deploy of this composition; without it clients render the epoch.
       createdAt: "2026-10-21T00:00:00.000Z",
     },
