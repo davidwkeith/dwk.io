@@ -242,6 +242,9 @@ export function activitypub(env: Env): ActivityPubConfig {
     privateKeyPem: env.ACTIVITYPUB_PRIVATE_KEY_PEM,
     // FEP-8b32: deliveries also carry an eddsa-jcs-2022 proof, verifiable after forwarding.
     ...(env.ACTIVITYPUB_INTEGRITY_KEY ? { integrityKey: JSON.parse(env.ACTIVITYPUB_INTEGRITY_KEY) as JsonWebKey } : {}),
+    // A mention, like, boost or new follower also reaches a Mastodon app that is closed. The
+    // subscriptions are in AUTH_DB. Each push service that an app chooses can read `contact`.
+    ...(env.WEB_PUSH_KEY ? { webPush: { privateKey: JSON.parse(env.WEB_PUSH_KEY) as JsonWebKey, contact: me } } : {}),
     publishToken: env.ACTIVITYPUB_PUBLISH_TOKEN,
     // The owner can change the name, the bio, the fields, the avatar (`icon`) and the
     // header (`image`) above in a Mastodon app. A change is stored with the actor

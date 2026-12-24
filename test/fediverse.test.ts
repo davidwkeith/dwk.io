@@ -2,8 +2,8 @@
 // up as the target of a Mastodon `Move` from the old instance account.
 import { env as testEnv, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { buildActorDocument, createActivityPub, deriveIris } from "@dwk/activitypub";
-import { activitypub } from "../worker/config";
+import { buildActorDocument, createActivityPub, createActivitypubMastodonApi, deriveIris, resolveConfig } from "@dwk/activitypub";
+import { activitypub, mastodonApi } from "../worker/config";
 import type { Env } from "../worker/env";
 import { withObjects } from "../worker/objects";
 
@@ -90,5 +90,34 @@ describe("integrity proofs (FEP-8b32)", () => {
     const env = { ...withObjects(testEnv), ACTIVITYPUB_PUBLIC_KEY_PEM: pem } as Env;
     expect(activitypub(env).integrityKey).toBeUndefined();
     expect((await actorDoc(env)).assertionMethod).toBeUndefined();
+  });
+});
+
+describe("push notifications to Mastodon apps", () => {
+  const answers = async (secrets: Partial<Env>) => {
+    const env = { ...withObjects(testEnv), ACTIVITYPUB_PUBLIC_KEY_PEM: "test-pem", ...secrets } as Env;
+    const config = activitypub(env);
+    const api = createActivitypubMastodonApi({ config: resolveConfig(config), actor: env.ACTOR, mastodonConfig: mastodonApi(env) });
+    const send = (path: string) => api(new Request(`https://dwk.io${path}`), env, {} as never);
+    const instance = (await (await send("/api/v2/instance")).json()) as { configuration: { vapid?: { public_key: string } } };
+    return {
+      key: instance.configuration.vapid?.public_key,
+      subscription: (await send("/api/v1/push/subscription")).status,
+      // The actor sends the messages, and refuses to start without its bindings.
+      actor: (await createActivityPub(config)(new Request(actor, { headers: { accept: "application/activity+json" } }), env, {} as never)).status,
+    };
+  };
+
+  it("are on when WEB_PUSH_KEY is set, for the owner's own token only", async () => {
+    const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
+    const WEB_PUSH_KEY = JSON.stringify(await crypto.subtle.exportKey("jwk", pair.privateKey));
+    const publicKey = new Uint8Array((await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer);
+    const key = btoa(String.fromCharCode(...publicKey)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+    // 401, not 404: the route is on.
+    expect(await answers({ WEB_PUSH_KEY })).toEqual({ key, subscription: 401, actor: 200 });
+  });
+
+  it("are off when it isn't", async () => {
+    expect(await answers({})).toEqual({ key: undefined, subscription: 404, actor: 200 });
   });
 });
