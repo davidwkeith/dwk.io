@@ -53,6 +53,8 @@ export const site = {
     // The self-hosted ActivityPub actor (worker/config.ts), `@dwk@dwk.io`.
     fediverse: {
       handle: "dwk",
+      // The name, bio and links here are the starting values: one that is changed in a
+      // Mastodon app is stored with the actor, and wins (`editableProfile`, worker/config.ts).
       bio: "<p>Former engineer at Apple, Nest, Google, and Tara AI. Now supporting AP CS education, non-profits, leftist political candidates, and open source.</p><p>AI is a tool exploited by capitalists. Don’t hate the tool; hate the system.</p>",
       // Banner on the Mastodon profile, 1500×500.
       header: "https://dwk.io/img/fediverse-header.webp",

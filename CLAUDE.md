@@ -10,6 +10,7 @@ DWK's home page: projects, posts, and a CV, plus the IndieWeb and fediverse endp
 - **App-owned files:** `scripts/anglesite-harness.ts`, `scripts/editor-write-reload.ts`, `scripts/component-harness.ts` and `scripts/harness/` are exact copies from the template, for the editors in `astro dev`. Do not edit them. Anglesite restores them, and adds the rest of its `scripts/` and `src/lib/`, when it opens the site.
 - **Decided (Dec 23, 2026):** `dwk.io` will use the Worker that Anglesite configures, not its own. [`docs/anglesite-worker.md`](docs/anglesite-worker.md) has the steps, what must not be lost, and the tests. Do not publish the site from Anglesite before step 3 there. `test/identity.test.ts` holds the addresses and data that must stay the same: do not change it to make a new Worker pass.
 - **Profile in two places:** `.site-config` (`AP_*`) and `anglesite.json` repeat the fediverse profile from `src/data/site.ts` for Anglesite's Worker. Change them together.
+- **The live profile can differ from both:** the owner can change the name, bio and links in a Mastodon app (`editableProfile` in `worker/config.ts`). That value is stored in the actor's Durable Object and wins over `src/data/`, part by part.
 - **Not decided:** what else the alpha test changes here (the build, the content model). Ask DWK before you change the site to agree with Anglesite.
 
 ## Commands
@@ -80,9 +81,9 @@ DWK's home page: projects, posts, and a CV, plus the IndieWeb and fediverse endp
 | `/microsub` | `@dwk/microsub` (feeds polled by the cron → `dwk-microsub` queue) |
 | `/webmention` (+ `/webmention/send`) | `@dwk/webmention` (verification on the `dwk-webmention-verify` queue, inbox in D1, 30 req/60s per IP) |
 | `/websub` | `@dwk/websub` hub for `/`, `/feed.xml`, `/feed.json`, `/posts/` (`dwk-websub` queue; the cron pings it when a deploy changes a topic, via `worker/publish.ts`) |
-| `/authorize_interaction` | `@dwk/activitypub`'s remote-interaction page: another fediverse site sends the owner here to follow an account. It redirects to `/auth/login?flow=interaction`, the path that Cloudflare Access guards, and the page shows there. WebFinger names it |
+| `/authorize_interaction` | `@dwk/activitypub`'s remote-interaction page: another fediverse site sends the owner here to follow an account, or to reply to, like or boost a post. It redirects to `/auth/login?flow=interaction`, the path that Cloudflare Access guards, and the page shows there. WebFinger names it |
 | `/users/dwk*`, `/inbox`, `/.well-known/nodeinfo`, `/nodeinfo/*` | `@dwk/activitypub` (per-actor Durable Object `ACTOR`) |
-| `/api/v1/*`, `/api/v2/*`, `/oauth/{authorize,token,revoke}` | `@dwk/mastodon-api` over the same actor |
+| `/api/v1/*`, `/api/v2/*`, `/oauth/{authorize,token,revoke}` | `@dwk/mastodon-api` over the same actor. `allowWrites` is on: an app that the owner approved with the `write` or `follow` scope can post, reply, delete, like, boost, bookmark, follow, mute and block. A post from an app is only on the fediverse side, not a page of the site. The other way round, a delete in an app of the Note that a site post was syndicated to leaves the page: its likes, boosts and replies go away at the next cron run, and its `u-syndication` link then answers `410`, so remove that with a Micropub update |
 | `/storage/<account>/*` | `@dwk/remotestorage` (Durable Object `STORAGE`) |
 | `/pod/*`, `/dav/*`, `/dav-credentials` | `@dwk/solid-pod` LDP door, its WebDAV door (a separate pod), app passwords (Durable Object `POD`). `/pod` accepts the `OWNER_TOKEN` bearer or a DPoP-bound Solid-OIDC token from `/oidc` (two handlers over one pod: a package `authenticate` hook replaces the token verifier); the pod fetches the JWKS through `siteFetch` |
 | `/webauthn/*` | `@dwk/webauthn` (Durable Object `WEBAUTHN`; registration is owner-only) |

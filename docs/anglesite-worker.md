@@ -17,6 +17,7 @@ same format, and the move is about addresses, names and missing parts.
 | Followers, following, inbox and outbox | The `ActivityPubObject` Durable Object of the Worker `dwk`, under the name `https://dwk.io/users/dwk` | A new Worker name, a new class name, or the template's fixed address `/users/site`: each one gives an empty object | The same Worker, the same class, and a setting for the actor's address in Anglesite |
 | The actor's address | `/users/dwk` | The same as above. Mastodon does not move followers without a new `Move` | The same setting |
 | Deliveries from other servers | `/inbox`, the shared inbox that the actor's document names | The template uses `/inbox` for messages from visitors, and has no shared inbox. Servers keep the old address for some time | The template must accept ActivityPub deliveries at `/inbox` |
+| The profile, as changed in a Mastodon app: name, bio and links | The same object, under the key `profileEdit` | The template does not set [`editableProfile`](https://github.com/davidwkeith/workers/blob/main/packages/activitypub/README.md#edit-the-profile-from-an-app). The profile would go back to the values in `anglesite.json`, and followers would get that | Set it in the template before step 2 |
 | The signing key | `ACTIVITYPUB_PRIVATE_KEY_PEM` and `ACTIVITYPUB_PUBLIC_KEY_PEM`. Cloudflare does not show the value of a secret | The template reads `AP_PRIVATE_KEY` and `AP_PUBLIC_KEY`, and the app makes its own pair | Step 2 passes the present key under the new names. Step 3 changes to the app's key: see below |
 | The second key, for [proofs on deliveries](https://codeberg.org/fediverse/fep/src/branch/main/fep/8b32/fep-8b32.md) | `ACTIVITYPUB_INTEGRITY_KEY`, shown as `#ed25519-key` in the actor's document | The template does not use one, so the key and the proofs stop. Followers stay, because deliveries keep the HTTP signature | Add it to the template in step 1. If that is not done, step 2 drops it, and DWK must agree first |
 | Webmentions, posts, IndieAuth tokens, Microsub channels | The D1 database `dwk-indieauth` | The app makes a new database, `dwk-social` | The app must use the database that exists |
@@ -45,6 +46,7 @@ as they are.
 | `/.well-known/webfinger` | The same | Only `acct:` addresses resolve, not `https://dwk.io/`. No remoteStorage link |
 | `/users/dwk*`, NodeInfo | `/users/site*` | **Blocks the move** until the address is a setting |
 | `/inbox` (shared inbox) | Messages from visitors | **Blocks the move** |
+| `/authorize_interaction` | None | Removed. A follow, reply, like or boost from another site's page stops |
 | `/auth/{authorize,token,revocation}` | `/authorize`, `/token`, `/revocation` | Apps must sign in again. Update the links in `src/data/site.ts` |
 | `/auth/login` with Cloudflare Access | A page that asks for the owner's password (`INDIEAUTH_OWNER_PASSWORD`) | A different way to sign in |
 | `/auth/introspect` | None | Removed |

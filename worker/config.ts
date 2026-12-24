@@ -243,6 +243,9 @@ export function activitypub(env: Env): ActivityPubConfig {
     // FEP-8b32: deliveries also carry an eddsa-jcs-2022 proof, verifiable after forwarding.
     ...(env.ACTIVITYPUB_INTEGRITY_KEY ? { integrityKey: JSON.parse(env.ACTIVITYPUB_INTEGRITY_KEY) as JsonWebKey } : {}),
     publishToken: env.ACTIVITYPUB_PUBLISH_TOKEN,
+    // The owner can change the name, the bio and the fields above in a Mastodon app.
+    // A change is stored with the actor and wins over the value here.
+    editableProfile: true,
     logger,
   };
 }
@@ -278,6 +281,9 @@ export function mastodonApi(env: Env): Omit<MastodonApiConfig, "backend"> {
       // First deploy of this composition; without it clients render the epoch.
       createdAt: "2026-10-21T00:00:00.000Z",
     },
+    // An app that the owner approved with the `write` or `follow` scope can post, reply,
+    // delete, like, boost, bookmark, follow, mute and block as @dwk@dwk.io.
+    allowWrites: true,
     // Same Access-guarded login as IndieAuth, under its own flow name so a
     // consent token from one flow can never approve the other.
     async approveAuthorization(req, httpRequest) {
