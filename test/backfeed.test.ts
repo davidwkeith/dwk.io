@@ -15,6 +15,7 @@ import { resetD1 } from "./reset";
 
 const ALICE = "https://remote.example/users/alice";
 const BOB = "https://other.example/users/bob";
+const PUBLIC = "https://www.w3.org/ns/activitystreams#Public";
 
 function pem(label: string, der: ArrayBuffer) {
   const b64 = btoa(String.fromCharCode(...new Uint8Array(der)));
@@ -98,6 +99,7 @@ it("shows fediverse replies and likes on the syndicated post, and drops withdraw
       id: "https://remote.example/activities/r1",
       type: "Create",
       actor: ALICE,
+      to: [PUBLIC],
       object: {
         id: "https://remote.example/notes/r1",
         type: "Note",
@@ -141,6 +143,49 @@ it("shows fediverse replies and likes on the syndicated post, and drops withdraw
   // Running again changes nothing.
   await backfeedFediverse(apEnv);
   expect(await (await siteFetch(apEnv)(permalink)).text()).toContain("Replies (1)");
+});
+
+it("never shows a reply that is not for the public", async () => {
+  const { apEnv, permalink, note, stub } = await syndicatedPost();
+  const followers = `${ALICE}/followers`;
+  const file = (id: string, type: "Create" | "Update", content: string, to: string[], cc: string[]) =>
+    runInDurableObject(stub, (_i, state) => {
+      const activity = {
+        id: `https://remote.example/activities/${id}/${type}`,
+        type,
+        actor: ALICE,
+        to,
+        cc,
+        object: { id: `https://remote.example/notes/${id}`, type: "Note", attributedTo: ALICE, inReplyTo: note, content, to, cc },
+      };
+      state.storage.sql.exec(
+        `INSERT INTO inbox (id, json, received_at, type, target) VALUES (?, ?, ?, ?, ?)`,
+        activity.id,
+        JSON.stringify(activity),
+        Date.now(),
+        type,
+        // Only a reply names the post it answers; an edit names the reply.
+        type === "Create" ? note : null,
+      );
+    });
+  await file("direct", "Create", "for the owner", [config.actorIri], []);
+  await file("followers", "Create", "for followers", [followers], [config.actorIri]);
+  await file("unlisted", "Create", "for everyone", [followers], [PUBLIC]);
+
+  await backfeedFediverse(apEnv);
+  let html = await (await siteFetch(apEnv)(permalink)).text();
+  expect(html).toContain("Replies (1)");
+  expect(html).toContain("for everyone");
+  expect(html).not.toContain("for the owner");
+  expect(html).not.toContain("for followers");
+
+  // Its author makes the public one private: it goes away at the next run.
+  await file("unlisted", "Update", "now for the owner", [config.actorIri], []);
+  await backfeedFediverse(apEnv);
+  html = await (await siteFetch(apEnv)(permalink)).text();
+  expect(html).not.toContain("Replies (");
+  expect(html).not.toContain("for everyone");
+  expect(html).not.toContain("now for the owner");
 });
 
 it("files only http(s) sources, a bounded number per run, and writes nothing when unchanged", async () => {
