@@ -95,6 +95,13 @@ describe("noteView", () => {
     expect(view.body).toMatch(/<details><summary class="p-summary">Spoiler<\/summary>.*The butler.*<\/details>/);
   });
 
+  it("hides only the pictures when a sensitive post has no warning", () => {
+    const attachment = [{ type: "Image", url: "https://dwk.io/api/v1/media/files/a.jpg", name: "A" }];
+    const view = noteView({ id, content: "<p>Look</p>", sensitive: true, attachment });
+    expect(view.title).toBe("Look");
+    expect(view.body).toMatch(/<p>Look<\/p><\/div><details><summary>Sensitive content<\/summary><img [^>]*><\/details>/);
+  });
+
   it("links the post it answers, and never a script address", () => {
     const reply = noteView({ id, content: "<p>Yes &amp; no<br>ok</p>", inReplyTo: "https://social.example/1", to: [PUBLIC] });
     expect(reply.title).toBe("Yes & no ok");

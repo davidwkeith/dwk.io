@@ -69,13 +69,16 @@ export function noteView(note: Note) {
   // The owner's own HTML; the CSP still keeps any script in it from running.
   const content = string(note.content) ?? "";
   const name = string(note.name);
-  const warning = string(note.summary) ?? (note.sensitive === true ? "Sensitive content" : undefined);
+  const warning = string(note.summary);
   const published = date(note.published);
   // A content warning also stands in for the text in the title and in link previews.
   const text = warning ?? textOf(content);
   const replyTo = httpUrl(note.inReplyTo);
+  // Without a warning, `sensitive` is about the pictures alone, as Mastodon shows it.
+  const attachments = list(note.attachment).map(attachmentHtml).join("");
   const main =
-    `<div class="e-content${name ? "" : " p-name"}">${content}</div>` + list(note.attachment).map(attachmentHtml).join("");
+    `<div class="e-content${name ? "" : " p-name"}">${content}</div>` +
+    (attachments && note.sensitive === true && !warning ? `<details><summary>Sensitive content</summary>${attachments}</details>` : attachments);
   const body =
     `<article class="h-entry">` +
     (name ? `<h2 class="p-name">${escapeHtml(name)}</h2>` : "") +
