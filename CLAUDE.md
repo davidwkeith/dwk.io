@@ -10,7 +10,7 @@ DWK's home page: projects, posts, and a CV, plus the IndieWeb and fediverse endp
 - **App-owned files:** `scripts/anglesite-harness.ts`, `scripts/editor-write-reload.ts`, `scripts/component-harness.ts` and `scripts/harness/` are exact copies from the template, for the editors in `astro dev`. Do not edit them. Anglesite restores them, and adds the rest of its `scripts/` and `src/lib/`, when it opens the site.
 - **Decided (Dec 23, 2026):** `dwk.io` will use the Worker that Anglesite configures, not its own. [`docs/anglesite-worker.md`](docs/anglesite-worker.md) has the steps, what must not be lost, and the tests. Do not publish the site from Anglesite before step 3 there. `test/identity.test.ts` holds the addresses and data that must stay the same: do not change it to make a new Worker pass.
 - **Profile in two places:** `.site-config` (`AP_*`) and `anglesite.json` repeat the fediverse profile from `src/data/site.ts` for Anglesite's Worker. Change them together.
-- **The live profile can differ from both:** the owner can change the name, bio and links in a Mastodon app (`editableProfile` in `worker/config.ts`). That value is stored in the actor's Durable Object and wins over `src/data/`, part by part.
+- **The live profile can differ from both:** the owner can change the name, bio, links, avatar and header in a Mastodon app (`editableProfile` in `worker/config.ts`). That value is stored in the actor's Durable Object and wins over `src/data/`, part by part.
 - **Not decided:** what else the alpha test changes here (the build, the content model). Ask DWK before you change the site to agree with Anglesite.
 
 ## Commands

@@ -243,8 +243,9 @@ export function activitypub(env: Env): ActivityPubConfig {
     // FEP-8b32: deliveries also carry an eddsa-jcs-2022 proof, verifiable after forwarding.
     ...(env.ACTIVITYPUB_INTEGRITY_KEY ? { integrityKey: JSON.parse(env.ACTIVITYPUB_INTEGRITY_KEY) as JsonWebKey } : {}),
     publishToken: env.ACTIVITYPUB_PUBLISH_TOKEN,
-    // The owner can change the name, the bio and the fields above in a Mastodon app.
-    // A change is stored with the actor and wins over the value here.
+    // The owner can change the name, the bio, the fields, the avatar (`icon`) and the
+    // header (`image`) above in a Mastodon app. A change is stored with the actor
+    // and wins over the value here.
     editableProfile: true,
     logger,
   };
