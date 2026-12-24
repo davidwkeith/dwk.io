@@ -1,5 +1,6 @@
 // The client API for Mastodon apps (@dwk/mastodon-api, tested there). This is the
-// composition: what an app can read before the owner approves it.
+// composition: what an app can read before the owner approves it, and that the
+// paths of Ice Cubes' Trending tab reach the package.
 import { env as testEnv } from "cloudflare:test";
 import { expect, it } from "vitest";
 import type { Ctx, Env } from "../worker/env";
@@ -26,7 +27,15 @@ it("gives an app that the owner did not approve no posts", async () => {
   });
   const authorization = `Bearer ${access_token}`;
   expect((await send("/api/v1/apps/verify_credentials", { headers: { authorization } })).status).toBe(200);
-  for (const path of ["/api/v1/accounts/1/statuses", "/api/v1/timelines/home", "/api/v1/notifications"]) {
+  for (const path of ["/api/v1/accounts/1/statuses", "/api/v1/timelines/home", "/api/v1/notifications", "/api/v2/notifications", "/api/v2/search?q=a"]) {
     expect((await send(path, { headers: { authorization } })).status, path).toBe(422);
+  }
+});
+
+it("answers the Trending tab with empty lists, not a 404", async () => {
+  for (const path of ["/api/v1/trends/tags", "/api/v1/trends/statuses", "/api/v1/trends/links"]) {
+    const response = await send(path);
+    expect(response.status, path).toBe(200);
+    expect(await response.json(), path).toEqual([]);
   }
 });
