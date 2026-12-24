@@ -24,6 +24,7 @@ import { createWebSub } from "@dwk/websub";
 import { site } from "../src/data/site";
 import * as config from "./config";
 import type { Ctx, Env } from "./env";
+import { withPostPages } from "./fediverse-posts";
 import { handleLogin } from "./login";
 import { adminInit, isOwner, webmentionSend } from "./owner";
 import { serveSite } from "./site";
@@ -224,7 +225,8 @@ export const mounts: readonly Mount[] = [
   {
     name: "@dwk/activitypub",
     matches: (url) => prefix(`/users/${USERNAME}`)(url) || exact("/inbox", "/.well-known/nodeinfo")(url) || prefix("/nodeinfo")(url),
-    create: (env) => createActivityPub(config.activitypub(env)),
+    // A browser that opens a post gets a page, not the AS2 document.
+    create: (env) => withPostPages(createActivityPub(config.activitypub(env))),
   },
   {
     // Mastodon-compatible client API over the same actor Durable Object.
