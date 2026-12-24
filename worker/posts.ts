@@ -216,7 +216,10 @@ function indexHtml(records: readonly PostRecord[]) {
 }
 
 /** Fill the shell's `<head>` and `[data-post]` for one rendered page. */
-function fillShell(shell: Response, page: { url: string; title: string; description: string; body: string; jsonLd: object; isEntry: boolean }) {
+export function fillShell(
+  shell: Response,
+  page: { url: string; title: string; description: string; body: string; jsonLd: object; isEntry: boolean; takesMentions?: boolean },
+) {
   const fullTitle = `${page.title} — ${site.title}`;
   const set = (attribute: string, value: string) => ({ element: (el: RewriterElement) => void el.setAttribute(attribute, value) });
   const remove = { element: (el: RewriterElement) => void el.remove() };
@@ -236,8 +239,8 @@ function fillShell(shell: Response, page: { url: string; title: string; descript
       element: (el) => void el.setInnerContent(JSON.stringify(page.jsonLd).replace(/</g, "\\u003c"), { html: true }),
     })
     .on("[data-post]", { element: (el) => void el.setInnerContent(page.body, { html: true }) });
-  // Only a permalink takes webmentions; the shell's section names no target yet.
-  r = page.isEntry
+  // Only a permalink of the site's own posts takes webmentions; the shell's section names no target yet.
+  r = page.takesMentions ?? page.isEntry
     ? r.on("[data-webmentions]", set("data-webmentions", page.url)).on('.webmentions input[name="target"]', set("value", page.url))
     : r.on(".webmentions", remove);
   return r.transform(shell);

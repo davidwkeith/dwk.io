@@ -1,0 +1,110 @@
+// The page a browser gets at the address of a post on the actor, which is the link
+// that Mastodon apps give for it. Other servers keep getting the AS2 document there.
+import { env as testEnv } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+import { noteView } from "../worker/fediverse-posts";
+import type { Env } from "../worker/env";
+import { siteFetch } from "../worker/mounts";
+import { withObjects } from "../worker/objects";
+
+const BROWSER = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+const AS2 = "application/activity+json";
+const PUBLIC = "https://www.w3.org/ns/activitystreams#Public";
+const TOKEN = "test-publish-token";
+
+const env = { ...withObjects(testEnv), ACTIVITYPUB_PUBLISH_TOKEN: TOKEN, ACTIVITYPUB_PUBLIC_KEY_PEM: "test-pem" } as Env;
+
+const send = (path: string, body: unknown) =>
+  siteFetch(env)(`https://dwk.io/users/dwk/${path}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+async function publish(input: Record<string, unknown>) {
+  const res = await send("publish", { kind: "note", ...input });
+  expect(res.status).toBe(201);
+  return ((await res.json()) as { object: { id: string } }).object.id;
+}
+const open = (url: string, accept = BROWSER, method = "GET") => siteFetch(env)(url, { method, headers: { accept }, redirect: "manual" });
+
+describe("the page of a post on the actor", () => {
+  it("is what a browser gets, and the AS2 document is what a server gets", async () => {
+    const id = await publish({
+      content: "<p>Neighborhood rat control</p>",
+      attachments: [{ type: "Image", url: "https://dwk.io/api/v1/media/files/a.jpg", mediaType: "image/jpeg", name: 'A "hawk"' }],
+    });
+    const page = await open(id);
+    expect(page.status).toBe(200);
+    expect(page.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(page.headers.get("vary")).toBe("accept");
+    expect(page.headers.get("x-robots-tag")).toBeNull();
+    const html = await page.text();
+    expect(html).toContain("<title>Neighborhood rat control — ");
+    expect(html).toContain('<div class="e-content p-name"><p>Neighborhood rat control</p></div>');
+    expect(html).toContain('src="https://dwk.io/api/v1/media/files/a.jpg" alt="A &quot;hawk&quot;"');
+    expect(html).toContain(`<link rel="canonical" href="${id}"`);
+    expect(html).not.toContain('name="target"');
+
+    for (const accept of [AS2, `${AS2}, application/ld+json, text/html;q=0.1`, "*/*"]) {
+      const document = await open(id, accept);
+      expect(document.headers.get("content-type")).toContain("json");
+      expect(await document.json()).toMatchObject({ id, type: "Note" });
+    }
+    const head = await open(id, BROWSER, "HEAD");
+    expect(head.status).toBe(200);
+    expect(await head.text()).toBe("");
+  });
+
+  it("sends the browser on when the post has a page of its own", async () => {
+    const res = await open(await publish({ content: "x", url: "https://dwk.io/posts/x" }));
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("https://dwk.io/posts/x");
+  });
+
+  it("shows a deleted post as gone, and an unknown one as not found", async () => {
+    const id = await publish({ content: "<p>Oops, a secret</p>" });
+    await send("outbox", { type: "Delete", object: id });
+    const gone = await open(id);
+    expect(gone.status).toBe(410);
+    expect(gone.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(await gone.text()).not.toContain("secret");
+    expect((await open("https://dwk.io/users/dwk/outbox/none/object")).status).toBe(404);
+  });
+
+  it("does not show a post that is not for everyone", async () => {
+    const created = await send("outbox", {
+      type: "Create",
+      to: ["https://dwk.io/users/dwk/followers"],
+      object: { type: "Note", content: "<p>For followers</p>", to: ["https://dwk.io/users/dwk/followers"] },
+    });
+    expect(created.status).toBe(201);
+    const { object } = (await created.json()) as { object: { id: string } };
+    const res = await open(object.id);
+    expect(res.status).toBe(404);
+    expect(await res.text()).not.toContain("For followers");
+  });
+});
+
+describe("noteView", () => {
+  const id = "https://dwk.io/users/dwk/outbox/1/object";
+
+  it("keeps the text behind a content warning, also in the title and the description", () => {
+    const view = noteView({ id, summary: "Spoiler", content: "<p>The butler</p>", to: [PUBLIC] });
+    expect(view.title).toBe("Spoiler");
+    expect(view.description).toBe("Spoiler");
+    expect(view.body).toMatch(/<details><summary class="p-summary">Spoiler<\/summary>.*The butler.*<\/details>/);
+  });
+
+  it("links the post it answers, and never a script address", () => {
+    const reply = noteView({ id, content: "<p>Yes &amp; no<br>ok</p>", inReplyTo: "https://social.example/1", to: [PUBLIC] });
+    expect(reply.title).toBe("Yes & no ok");
+    expect(reply.body).toContain('class="u-in-reply-to" href="https://social.example/1"');
+    expect(noteView({ id, content: "x", inReplyTo: "javascript:alert(1)" }).body).not.toContain("javascript:");
+  });
+
+  it("knows an unlisted post, and links a picture from another site", () => {
+    const view = noteView({ id, content: "x", to: ["https://dwk.io/users/dwk/followers"], attachment: { type: "Image", url: "https://other.example/a.png" } });
+    expect(view.isListed).toBe(false);
+    expect(view.body).toContain('<a href="https://other.example/a.png">Attachment</a>');
+  });
+});
