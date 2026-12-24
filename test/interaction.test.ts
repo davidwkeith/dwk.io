@@ -96,6 +96,19 @@ describe("remote follow", () => {
     expect(await (await send(target, { headers })).text()).toContain("Follow request sent");
   });
 
+  it("offers a reply, a like and a boost for the owner's own post", async () => {
+    const id = `${config.actorIri}/outbox/1/object`;
+    const object = { id, type: "Note", attributedTo: config.actorIri, content: "<p>Hello from home</p>" };
+    const post = { id: `${config.actorIri}/outbox/1`, type: "Create", actor: config.actorIri, to: ["https://www.w3.org/ns/activitystreams#Public"], object };
+    await runInDurableObject(env.ACTOR.get(env.ACTOR.idFromName(config.actorIri)), async (_actor, state) => {
+      state.storage.sql.exec("INSERT INTO outbox (id, json, published_at) VALUES (?, ?, ?)", post.id, JSON.stringify(post), Date.now());
+    });
+    const headers = await access.headers(config.owner.email);
+    const page = await (await send(`https://dwk.io/auth/login?uri=${encodeURIComponent(id)}&flow=interaction`, { headers })).text();
+    expect(page).toContain("Hello from home");
+    for (const action of ["reply", "like", "boost"]) expect(page).toContain(`value="${action}"`);
+  });
+
   it("leaves the OAuth sign-ins on the same path alone", () => {
     expect(findMount(new URL("https://dwk.io/auth/login?flow=mastodon"))?.name).toBe("login");
     expect(findMount(new URL("https://dwk.io/auth/login"))?.name).toBe("login");
