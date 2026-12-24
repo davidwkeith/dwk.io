@@ -12,7 +12,9 @@
 // Skipped: accounts already in /users/dwk/following (accepted), and accounts
 // a previous run already sent a Follow to (recorded in the --state file),
 // whose Accept may still be on its way; the actor retries their delivery
-// itself. --resend posts those again, for follows that never landed.
+// itself. --resend posts those again, but only the ones that the actor still
+// lists as not accepted (/users/dwk/following/pending). So an account that you
+// unfollowed after the first run stays unfollowed.
 //
 // Options: --actor <iri> (default https://dwk.io/users/dwk), --delay <ms>
 // between follows (default 1000), --dry-run (resolve and report, post nothing),
@@ -37,10 +39,11 @@ const { values, positionals } = parseArgs({
 });
 
 const [csvPath] = positionals;
+const { resend } = values;
 const token = process.env.ACTIVITYPUB_PUBLISH_TOKEN;
 const dryRun = values["dry-run"];
 const delayMs = Number(values.delay);
-if (!csvPath || (!token && !dryRun) || !Number.isFinite(delayMs) || delayMs < 0) {
+if (!csvPath || (!token && (!dryRun || resend)) || !Number.isFinite(delayMs) || delayMs < 0) {
   console.error(
     "usage: ACTIVITYPUB_PUBLISH_TOKEN=… node scripts/refollow.mjs <following_accounts.csv> [--dry-run] [--resend] [--actor <iri>] [--delay <ms>] [--state <file>] [--lookup <origin>]",
   );
@@ -91,9 +94,18 @@ async function readState() {
   try {
     return new Set(JSON.parse(await readFile(statePath, "utf8")));
   } catch (error) {
-    if (error.code === "ENOENT") return new Set();
-    throw error;
+    if (error.code !== "ENOENT") throw error;
+    // Without the record, an account that was unfollowed since looks new.
+    if (resend) throw new Error(`--resend needs the record of the earlier run: ${statePath} does not exist`);
+    return new Set();
   }
+}
+
+/** IRIs whose follow the actor still lists as waiting, not delivered or rejected. */
+async function notAccepted() {
+  const res = await fetch(`${actor}/following/pending`, { headers: { authorization: `Bearer ${token}` }, signal: timeout() });
+  if (!res.ok) throw new Error(`GET ${actor}/following/pending: HTTP ${res.status}`);
+  return new Set((await res.json()).items.map((item) => item.actor));
 }
 
 /**
@@ -145,6 +157,7 @@ async function follow(iri) {
 const handles = [...new Set(handlesFrom(await readFile(csvPath, "utf8")))];
 const following = await alreadyFollowing();
 const sent = await readState();
+const waiting = resend ? await notAccepted() : new Set();
 const counts = { followed: 0, skipped: 0, failed: 0 };
 console.log(
   `${handles.length} accounts in ${csvPath}; ${following.size} already followed by ${actor}, ${sent.size} sent before (${statePath})${dryRun ? " (dry run)" : ""}`,
@@ -163,8 +176,9 @@ for (const handle of handles) {
       counts.skipped++;
       continue;
     }
-    if (sent.has(iri) && !values.resend) {
-      console.log(`skip    ${handle} (sent before, awaiting Accept; --resend to post again)`);
+    if (sent.has(iri) && !waiting.has(iri)) {
+      const reason = resend ? "no longer waiting: unfollowed, or moved to a new address" : "sent before; --resend to post again if it still waits";
+      console.log(`skip    ${handle} (${reason})`);
       counts.skipped++;
       continue;
     }
@@ -186,7 +200,7 @@ for (const handle of handles) {
 console.log(`${dryRun ? "would follow" : "followed"} ${counts.followed}, skipped ${counts.skipped}, failed ${counts.failed}`);
 if (!dryRun && counts.followed > 0) {
   console.log(
-    `Follows stay pending until each server Accepts; the actor retries delivery itself. Rerun later to see which landed in ${actor}/following, and with --resend to post the rest again.`,
+    `Follows stay pending until each server Accepts; the actor retries delivery itself. Rerun later to see which landed in ${actor}/following, and with --resend to post again those that still wait.`,
   );
 }
 process.exitCode = counts.failed > 0 ? 1 : 0;
