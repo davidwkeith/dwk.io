@@ -6,6 +6,7 @@ import * as config from "../worker/config";
 import type { Ctx, Env } from "../worker/env";
 import { dispatch, findMount } from "../worker/mounts";
 import { withObjects } from "../worker/objects";
+import { fakeAccess } from "./access";
 
 const profile = "https://social.example/@alice";
 const alice = "https://social.example/users/alice";
@@ -13,32 +14,15 @@ const target = `https://dwk.io/auth/login?uri=${encodeURIComponent(profile)}&flo
 const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as Ctx;
 
 let env: Env;
-let keys: CryptoKeyPair;
-
-const b64url = (data: string | ArrayBuffer) =>
-  btoa(typeof data === "string" ? data : String.fromCharCode(...new Uint8Array(data))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-
-/** A JWT as Cloudflare Access puts on a request to the login path. */
-async function accessJwt(email: string) {
-  const payload = {
-    iss: `https://${env.ACCESS_TEAM_DOMAIN}`, aud: [env.ACCESS_AUD], email, exp: Math.floor(Date.now() / 1000) + 600,
-  };
-  const input = `${b64url(JSON.stringify({ alg: "RS256", kid: "test" }))}.${b64url(JSON.stringify(payload))}`;
-  return `${input}.${b64url(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", keys.privateKey, new TextEncoder().encode(input)))}`;
-}
+let access: Awaited<ReturnType<typeof fakeAccess>>;
 
 beforeAll(async () => {
   env = { ...withObjects(testEnv), ACTIVITYPUB_PUBLIC_KEY_PEM: "test-pem" } as Env;
-  keys = (await crypto.subtle.generateKey(
-    { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
-    true,
-    ["sign", "verify"],
-  )) as CryptoKeyPair;
-  const jwk = (await crypto.subtle.exportKey("jwk", keys.publicKey)) as JsonWebKey;
+  access = await fakeAccess(env);
   const actor = { id: alice, type: "Person", preferredUsername: "alice", name: "Alice", url: profile, inbox: `${alice}/inbox` };
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     const url = String(input instanceof Request ? input.url : input);
-    if (url === `https://${env.ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`) return Response.json({ keys: [{ ...jwk, kid: "test" }] });
+    if (url === access.certsUrl) return access.certs();
     if (url === profile || url === alice) return new Response(JSON.stringify(actor), { headers: { "content-type": "application/activity+json" } });
     throw new TypeError(`no network in tests: ${url}`);
   });
@@ -72,7 +56,7 @@ describe("remote follow", () => {
   });
 
   it("shows nothing to a visitor whom Access does not name as the owner", async () => {
-    const visitors: Record<string, string>[] = [{}, { "Cf-Access-Jwt-Assertion": await accessJwt("someone@example.com") }];
+    const visitors: Record<string, string>[] = [{}, await access.headers("someone@example.com")];
     for (const headers of visitors) {
       const res = await send(target, { headers });
       expect(res.status).toBe(403);
@@ -81,7 +65,7 @@ describe("remote follow", () => {
   });
 
   it("follows the account when the owner presses Follow, and not before", async () => {
-    const headers = { "Cf-Access-Jwt-Assertion": await accessJwt(config.owner.email) };
+    const headers = await access.headers(config.owner.email);
     const page = await (await send(target, { headers })).text();
     expect(page).toContain("@alice@social.example");
     expect(page).toContain("as @dwk@dwk.io");

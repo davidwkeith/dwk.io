@@ -184,17 +184,31 @@ function escapeHtml(text: string) {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
+// Schemes that the browser handles itself, so no app can own them.
+const BROWSER_SCHEMES = new Set(["about:", "blob:", "data:", "file:", "filesystem:", "javascript:", "vbscript:", "view-source:"]);
+
+/**
+ * The form-action sources of the consent page. form-action also governs the
+ * redirects after submit, so it has to allow the client's redirect_uri as well
+ * as this site. A phone or desktop app redirects to a scheme of its own, such as
+ * `icecubesapp://`, which has no origin (`URL.origin` is "null"): name the scheme.
+ */
+function formActionFor(redirectUri: string) {
+  const { protocol, origin } = new URL(redirectUri);
+  if (protocol === "https:" || protocol === "http:") return `'self' ${origin}`;
+  return BROWSER_SCHEMES.has(protocol) ? "'self'" : `'self' ${protocol}`;
+}
+
 function page(title: string, body: string, status: number, formAction: string) {
+  const nonce = crypto.randomUUID();
   return new Response(
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title></head><body>${body}</body></html>`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style nonce="${nonce}">body{overflow-wrap:anywhere}</style></head><body>${body}</body></html>`,
     {
       status,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-store",
-        // form-action also governs the redirects after submit, so it has to
-        // allow the client's redirect_uri origin as well as this site.
-        "Content-Security-Policy": `default-src 'none'; form-action ${formAction}; frame-ancestors 'none'; base-uri 'none'`,
+        "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${nonce}'; form-action ${formAction}; frame-ancestors 'none'; base-uri 'none'`,
         "X-Content-Type-Options": "nosniff",
         "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
         "Referrer-Policy": "no-referrer",
@@ -230,7 +244,6 @@ export async function handleLogin(request: Request, env: LoginEnv, owner: Owner,
       return page("Expired", "<h1>This request expired or is invalid</h1><p>Start the sign-in again from the app.</p>", 400, "'none'");
     }
     const { flow, req } = login;
-    const redirectOrigin = new URL(req.redirectUri).origin;
     const formToken = await signToken(env.TOKEN_SIGNING_KEY, "dwk-login-form", [query]);
     const scopes = req.scopes.length
       ? `<ul>${req.scopes.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ul>`
@@ -252,7 +265,7 @@ export async function handleLogin(request: Request, env: LoginEnv, owner: Owner,
 <button name="action" value="deny">Deny</button>
 </form>`,
       200,
-      `'self' ${redirectOrigin}`,
+      formActionFor(req.redirectUri),
     );
   }
 
