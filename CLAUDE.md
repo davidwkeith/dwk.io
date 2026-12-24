@@ -152,6 +152,7 @@ rm web-push.jwk
 # Check, after a few seconds: this prints the public key. If it fails, delete the secret:
 # npx cf workers secrets delete WEB_PUSH_KEY --worker dwk
 curl -s https://dwk.io/api/v2/instance | grep -o '"vapid":{[^}]*}'
+# Then sign out of the Mastodon app and in again: some apps read the key only when you sign in.
 
 # VC issuer key.
 node -e "crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']).then(async k=>process.stdout.write(JSON.stringify(await crypto.subtle.exportKey('jwk',k.privateKey))))" > vc.jwk
