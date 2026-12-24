@@ -21,7 +21,7 @@ same format, and the move is about addresses, names and missing parts.
 | The signing key | `ACTIVITYPUB_PRIVATE_KEY_PEM` and `ACTIVITYPUB_PUBLIC_KEY_PEM`. Cloudflare does not show the value of a secret | The template reads `AP_PRIVATE_KEY` and `AP_PUBLIC_KEY`, and the app makes its own pair | Step 2 passes the present key under the new names. Step 3 changes to the app's key: see below |
 | The second key, for [proofs on deliveries](https://codeberg.org/fediverse/fep/src/branch/main/fep/8b32/fep-8b32.md) | `ACTIVITYPUB_INTEGRITY_KEY`, shown as `#ed25519-key` in the actor's document | The template does not use one, so the key and the proofs stop. Followers stay, because deliveries keep the HTTP signature | Add it to the template in step 1. If that is not done, step 2 drops it, and DWK must agree first |
 | Webmentions, posts, IndieAuth tokens, Microsub channels | The D1 database `dwk-indieauth` | The app makes a new database, `dwk-social` | The app must use the database that exists |
-| Photos sent with Micropub | The R2 bucket `dwk-media` | Nothing: the app uses the same name | |
+| Photos sent with Micropub, and pictures from Mastodon apps (`mastodon/`) | The R2 bucket `dwk-media` | Nothing: the app uses the same name | |
 | Webmentions that wait for a check | The queue `dwk-webmention-verify` | The template reads only queues whose name ends in `-webmention`. It takes messages from others and drops them | A new queue, `dwk-webmention`. Let the old one become empty first |
 | One actor, not two | `worker.ts` sends `www.dwk.io` to `dwk.io` | The template uses the address of each request, so `www.dwk.io` would become a second actor | A redirect in the template, or a Cloudflare redirect rule |
 

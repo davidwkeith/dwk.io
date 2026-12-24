@@ -282,7 +282,8 @@ export function mastodonApi(env: Env): Omit<MastodonApiConfig, "backend"> {
       createdAt: "2026-10-21T00:00:00.000Z",
     },
     // An app that the owner approved with the `write` or `follow` scope can post, reply,
-    // delete, like, boost, bookmark, follow, mute and block as @dwk@dwk.io.
+    // delete, like, boost, bookmark, follow, mute and block as @dwk@dwk.io. With the
+    // `MEDIA` bucket, it can also post pictures and change the avatar and the header.
     allowWrites: true,
     // Same Access-guarded login as IndieAuth, under its own flow name so a
     // consent token from one flow can never approve the other.

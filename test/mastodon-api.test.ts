@@ -45,7 +45,7 @@ it("lets only the owner's own token write", async () => {
   const write = async (path: string, headers: Record<string, string>) =>
     (await send(path, { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ status: "written by an app" }) })).status;
   const account = `r_${btoa("https://social.example/users/alice").replace(/=+$/, "")}`;
-  for (const path of ["/api/v1/statuses", "/api/v1/statuses/1/favourite", "/api/v1/statuses/1/reblog", "/api/v1/statuses/1/bookmark", ...["follow", "mute", "block"].map((action) => `/api/v1/accounts/${account}/${action}`)]) {
+  for (const path of ["/api/v1/statuses", "/api/v2/media", "/api/v1/statuses/1/favourite", "/api/v1/statuses/1/reblog", "/api/v1/statuses/1/bookmark", ...["follow", "mute", "block"].map((action) => `/api/v1/accounts/${account}/${action}`)]) {
     // 401 and 422, not 404: the route is on.
     expect(await write(path, {}), path).toBe(401);
     expect(await write(path, { authorization: `Bearer ${access_token}` }), path).toBe(422);
