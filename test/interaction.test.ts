@@ -1,6 +1,6 @@
 // Following an account from another fediverse site: `/authorize_interaction`
 // sends the browser to the Access-guarded login path, and the page shows there.
-import { env as testEnv, runInDurableObject, SELF } from "cloudflare:test";
+import { env as testEnv, runDurableObjectAlarm, runInDurableObject, SELF } from "cloudflare:test";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as config from "../worker/config";
 import type { Ctx, Env } from "../worker/env";
@@ -13,11 +13,24 @@ const alice = "https://social.example/users/alice";
 const target = `https://dwk.io/auth/login?uri=${encodeURIComponent(profile)}&flow=interaction`;
 const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as Ctx;
 
+// A real key: without one the actor drops the follow from its queue when the alarm
+// runs, and the page offers it again.
+async function privateKeyPem() {
+  const keys = (await crypto.subtle.generateKey(
+    { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+    true,
+    ["sign", "verify"],
+  )) as CryptoKeyPair;
+  const der = (await crypto.subtle.exportKey("pkcs8", keys.privateKey)) as ArrayBuffer;
+  const b64 = btoa(String.fromCharCode(...new Uint8Array(der)));
+  return `-----BEGIN PRIVATE KEY-----\n${b64.match(/.{1,64}/g)!.join("\n")}\n-----END PRIVATE KEY-----\n`;
+}
+
 let env: Env;
 let access: Awaited<ReturnType<typeof fakeAccess>>;
 
 beforeAll(async () => {
-  env = { ...withObjects(testEnv), ACTIVITYPUB_PUBLIC_KEY_PEM: "test-pem" } as Env;
+  env = { ...withObjects(testEnv), ACTIVITYPUB_PUBLIC_KEY_PEM: "test-pem", ACTIVITYPUB_PRIVATE_KEY_PEM: await privateKeyPem() } as Env;
   access = await fakeAccess(env);
   const actor = { id: alice, type: "Person", preferredUsername: "alice", name: "Alice", url: profile, inbox: `${alice}/inbox` };
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
@@ -30,6 +43,7 @@ beforeAll(async () => {
     // The follow waits in a queue. Empty it, so that no alarm tries to send it after the stub is gone.
     await runInDurableObject(env.ACTOR.get(env.ACTOR.idFromName(config.actorIri)), async (_actor, state) => {
       state.storage.sql.exec("DELETE FROM pending_accept");
+      state.storage.sql.exec("DELETE FROM delivery");
       await state.storage.deleteAlarm();
     });
     vi.unstubAllGlobals();
@@ -77,6 +91,8 @@ describe("remote follow", () => {
     expect((await send(target, form)).status).toBe(403);
     const done = await send(target, { ...form, headers: { ...headers, origin: "https://dwk.io" } });
     expect(done.status).toBe(303);
+    // Also after a delivery that failed: the follow stays in the queue for the next try.
+    await runDurableObjectAlarm(env.ACTOR.get(env.ACTOR.idFromName(config.actorIri)));
     expect(await (await send(target, { headers })).text()).toContain("Follow request sent");
   });
 
