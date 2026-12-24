@@ -80,6 +80,7 @@ DWK's home page: projects, posts, and a CV, plus the IndieWeb and fediverse endp
 | `/microsub` | `@dwk/microsub` (feeds polled by the cron → `dwk-microsub` queue) |
 | `/webmention` (+ `/webmention/send`) | `@dwk/webmention` (verification on the `dwk-webmention-verify` queue, inbox in D1, 30 req/60s per IP) |
 | `/websub` | `@dwk/websub` hub for `/`, `/feed.xml`, `/feed.json`, `/posts/` (`dwk-websub` queue; the cron pings it when a deploy changes a topic, via `worker/publish.ts`) |
+| `/authorize_interaction` | `@dwk/activitypub`'s remote-interaction page: another fediverse site sends the owner here to follow an account. It redirects to `/auth/login?flow=interaction`, the path that Cloudflare Access guards, and the page shows there. WebFinger names it |
 | `/users/dwk*`, `/inbox`, `/.well-known/nodeinfo`, `/nodeinfo/*` | `@dwk/activitypub` (per-actor Durable Object `ACTOR`) |
 | `/api/v1/*`, `/api/v2/*`, `/oauth/{authorize,token,revoke}` | `@dwk/mastodon-api` over the same actor |
 | `/storage/<account>/*` | `@dwk/remotestorage` (Durable Object `STORAGE`) |

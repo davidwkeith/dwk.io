@@ -10,6 +10,6 @@ declare module "cloudflare:test" {
   /** Run code inside a Durable Object instance, with its storage. */
   export function runInDurableObject<R>(
     stub: unknown,
-    callback: (instance: unknown, state: { storage: { sql: { exec(query: string, ...bindings: unknown[]): unknown } } }) => R | Promise<R>,
+    callback: (instance: unknown, state: { storage: { sql: { exec(query: string, ...bindings: unknown[]): unknown }; deleteAlarm(): Promise<void> } }) => R | Promise<R>,
   ): Promise<R>;
 }

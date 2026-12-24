@@ -7,7 +7,7 @@
 // secret is unset (`NotConfiguredError`, or a listed `requires` secret the
 // package itself reads from `env`) answers 503 on its own paths while the rest
 // of the site keeps serving.
-import { createActivityPub, createActivitypubMastodonApi, resolveConfig } from "@dwk/activitypub";
+import { createActivityPub, createActivitypubMastodonApi, createRemoteInteraction, resolveConfig } from "@dwk/activitypub";
 import { createAtprotoPds } from "@dwk/atproto-pds";
 import { createHostMeta } from "@dwk/host-meta";
 import { createIndieAuth } from "@dwk/indieauth";
@@ -174,6 +174,21 @@ export const mounts: readonly Mount[] = [
     name: "@dwk/indieauth",
     matches: exact("/.well-known/oauth-authorization-server", authPath(auth.authorize), authPath(auth.token), authPath(auth.revocation), authPath(auth.introspection)),
     create: (env) => createIndieAuth(config.indieauth(env)),
+    requires: SIGNING,
+  },
+  {
+    // Follow an account from another fediverse site. The page itself is on the
+    // login path, behind Cloudflare Access (see `config.remoteInteraction`).
+    name: "@dwk/activitypub (remote interaction)",
+    matches: (url) =>
+      url.pathname === authPath(config.interaction) ||
+      (url.pathname === authPath(auth.login) && url.searchParams.get("flow") === "interaction"),
+    create: (env) =>
+      createRemoteInteraction({
+        config: resolveConfig(config.activitypub(env)),
+        actor: env.ACTOR,
+        ...config.remoteInteraction(env),
+      }),
     requires: SIGNING,
   },
   {
