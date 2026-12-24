@@ -21,7 +21,7 @@ DWK's home page: projects, posts, and a CV, plus the IndieWeb and fediverse endp
 - `npm test` — Build, then run the Vitest suite in `test/` inside workerd (`@cloudflare/vitest-plugin`, bindings from `cloudflare.config.ts`); CI runs `check` and `test` on every PR (`.github/workflows/test.yml`)
 - `npm run preview` — Preview production build locally
 - `npm run deploy` — Build and deploy to the `dwk` Cloudflare Worker (static assets)
-- `ACTIVITYPUB_PUBLISH_TOKEN=… node scripts/refollow.mjs following_accounts.csv [--dry-run]` — after the Mastodon `Move`, re-follow from `/users/dwk` every account in the old account's Follows export (WebFinger, falling back to the old instance's lookup API). It skips accounts already in `/users/dwk/following` and ones a previous run sent a Follow to (`<csv>.sent.json`); `--resend` posts those again that the actor still lists as not accepted, so an account that was unfollowed since stays unfollowed
+- `ACTIVITYPUB_PUBLISH_TOKEN=… node scripts/refollow.mjs following_accounts.csv [--dry-run]` — after the Mastodon `Move`, re-follow from `/users/dwk` every account in the old account's Follows export (WebFinger, falling back to the old instance's lookup API). It skips accounts already in `/users/dwk/following` and ones a previous run sent a Follow to (`<csv>.sent.json`); `--resend` posts those again that the actor still lists as not accepted, so an account that was unfollowed since, or that rejected the follow, gets no new one
 
 ## Architecture
 

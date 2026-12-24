@@ -101,11 +101,12 @@ async function readState() {
   }
 }
 
-/** IRIs whose follow the actor still lists as waiting, not delivered or rejected. */
+/** IRIs whose follow the actor still lists as waiting or not delivered. One that the account rejected stays rejected. */
 async function notAccepted() {
   const res = await fetch(`${actor}/following/pending`, { headers: { authorization: `Bearer ${token}` }, signal: timeout() });
   if (!res.ok) throw new Error(`GET ${actor}/following/pending: HTTP ${res.status}`);
-  return new Set((await res.json()).items.map((item) => item.actor));
+  const { items } = await res.json();
+  return new Set(items.filter((item) => item.state !== "rejected").map((item) => item.actor));
 }
 
 /**
@@ -177,7 +178,7 @@ for (const handle of handles) {
       continue;
     }
     if (sent.has(iri) && !waiting.has(iri)) {
-      const reason = resend ? "no longer waiting: unfollowed, or moved to a new address" : "sent before; --resend to post again if it still waits";
+      const reason = resend ? "no longer waiting: unfollowed, rejected, or moved to a new address" : "sent before; --resend to post again if it still waits";
       console.log(`skip    ${handle} (${reason})`);
       counts.skipped++;
       continue;
