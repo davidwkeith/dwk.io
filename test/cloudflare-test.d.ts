@@ -12,4 +12,6 @@ declare module "cloudflare:test" {
     stub: unknown,
     callback: (instance: unknown, state: { storage: { sql: { exec(query: string, ...bindings: unknown[]): unknown }; deleteAlarm(): Promise<void> } }) => R | Promise<R>,
   ): Promise<R>;
+  /** Run the object's alarm now, if one is set. */
+  export function runDurableObjectAlarm(stub: unknown): Promise<boolean>;
 }
