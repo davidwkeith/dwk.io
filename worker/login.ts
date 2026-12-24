@@ -142,6 +142,16 @@ async function accessKey(team: string, kid: string) {
   return accessKeys!.keys.find((k) => k.kid === kid);
 }
 
+/** Whether Cloudflare Access vouches for the owner on this request. */
+export async function isSignedIn(request: Request, env: LoginEnv, owner: Pick<Owner, "email">) {
+  return (await accessEmail(request, env))?.toLowerCase() === owner.email.toLowerCase();
+}
+
+/** The answer on the login path to a request Access doesn't vouch for. */
+export function notAuthorized() {
+  return page("Not authorized", "<h1>Not authorized</h1><p>Sign in through Cloudflare Access as the site owner.</p>", 403, "'none'");
+}
+
 /** The verified email from the Access JWT, or `undefined` if there isn't a valid one. */
 async function accessEmail(request: Request, env: LoginEnv) {
   const jwt = request.headers.get("Cf-Access-Jwt-Assertion");
@@ -210,9 +220,7 @@ export interface Owner {
 
 export async function handleLogin(request: Request, env: LoginEnv, owner: Owner, authorizeUrls: Readonly<Record<Flow, string>>) {
   const email = await accessEmail(request, env);
-  if (!email || email.toLowerCase() !== owner.email.toLowerCase()) {
-    return page("Not authorized", "<h1>Not authorized</h1><p>Sign in through Cloudflare Access as the site owner.</p>", 403, "'none'");
-  }
+  if (!email || email.toLowerCase() !== owner.email.toLowerCase()) return notAuthorized();
 
   if (request.method === "GET") {
     const query = new URL(request.url).search.slice(1);

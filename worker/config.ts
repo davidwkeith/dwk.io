@@ -2,7 +2,7 @@
 // bindings (no package reads env directly — spec/composition-contract.md in
 // davidwkeith/workers). One function per package, so a missing secret only
 // disables the mount that needs it (see `worker/mounts.ts`).
-import type { ActivityPubConfig } from "@dwk/activitypub";
+import { remoteInteractionLinks, type ActivityPubConfig, type RemoteInteractionOptions } from "@dwk/activitypub";
 import type { AtprotoPdsConfig } from "@dwk/atproto-pds";
 import type { HostMetaConfig } from "@dwk/host-meta";
 import type { IndieAuthConfig } from "@dwk/indieauth";
@@ -22,7 +22,7 @@ import { schema } from "../src/data/schema";
 import { homeUrl, site } from "../src/data/site";
 import type { Env } from "./env";
 import { generatePostUrl } from "./posts";
-import { signLoginRequest, verifyConsent, type GrantRequest } from "./login";
+import { isSignedIn, notAuthorized, signLoginRequest, verifyConsent, type GrantRequest } from "./login";
 import { hasBearer, isOwner } from "./owner";
 
 export const logger = consoleLogger({ minLevel: "info" });
@@ -64,6 +64,12 @@ export const oidc = {
   discovery: `${site.url}/.well-known/openid-configuration`,
 };
 
+/**
+ * Where another fediverse site sends the owner to follow an account from here.
+ * It is the path Mastodon uses when WebFinger gives no template.
+ */
+export const interaction = `${site.url}/authorize_interaction`;
+
 export const actorIri = `${site.url}/users/${USERNAME}`;
 
 /** Thrown when a mount's required secret is unset; the mount answers 503. */
@@ -92,6 +98,7 @@ const ownerAccount: ResourceRecord = {
   links: [
     { rel: "http://webfinger.net/rel/profile-page", type: "text/html", href: me },
     { rel: "self", type: "application/activity+json", href: actorIri },
+    ...remoteInteractionLinks(interaction),
     remoteStorageLink({ storageRoot: `${site.url}/storage/${USERNAME}`, authEndpoint: auth.authorize }),
   ],
 };
@@ -237,6 +244,23 @@ export function activitypub(env: Env): ActivityPubConfig {
     ...(env.ACTIVITYPUB_INTEGRITY_KEY ? { integrityKey: JSON.parse(env.ACTIVITYPUB_INTEGRITY_KEY) as JsonWebKey } : {}),
     publishToken: env.ACTIVITYPUB_PUBLISH_TOKEN,
     logger,
+  };
+}
+
+/**
+ * The remote-follow page shows on the login path, the only one that Cloudflare
+ * Access guards. `/authorize_interaction` sends the browser there, with
+ * `flow=interaction` to keep it apart from the OAuth sign-ins.
+ */
+export function remoteInteraction(env: Env): Omit<RemoteInteractionOptions, "config" | "actor"> {
+  return {
+    signingKey: env.TOKEN_SIGNING_KEY,
+    async authenticateOwner(request) {
+      const url = new URL(request.url);
+      if (url.pathname === new URL(auth.login).pathname) return (await isSignedIn(request, env, owner)) || notAuthorized();
+      url.searchParams.set("flow", "interaction");
+      return Response.redirect(`${auth.login}${url.search}`, 303);
+    },
   };
 }
 
