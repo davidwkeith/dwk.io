@@ -72,16 +72,16 @@ describe("the page of a post on the actor", () => {
   });
 
   it("does not show a post that is not for everyone", async () => {
-    const created = await send("outbox", {
-      type: "Create",
-      to: ["https://dwk.io/users/dwk/followers"],
-      object: { type: "Note", content: "<p>For followers</p>", to: ["https://dwk.io/users/dwk/followers"] },
-    });
-    expect(created.status).toBe(201);
-    const { object } = (await created.json()) as { object: { id: string } };
-    const res = await open(object.id);
-    expect(res.status).toBe(404);
-    expect(await res.text()).not.toContain("For followers");
+    const statusFor = async (slug: string, to: string) => {
+      const id = `https://dwk.io/users/dwk/outbox/${slug}/object`;
+      const object = { id, type: "Note", content: "<p>For some</p>", to: [to] };
+      expect((await send("outbox", { type: "Create", to: [to], object })).status).toBe(201);
+      const res = await open(id);
+      expect((await res.text()).includes("For some")).toBe(res.status === 200);
+      return res.status;
+    };
+    expect(await statusFor("everyone", PUBLIC)).toBe(200);
+    expect(await statusFor("followers", "https://dwk.io/users/dwk/followers")).toBe(404);
   });
 });
 
