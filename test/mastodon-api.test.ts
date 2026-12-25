@@ -80,7 +80,7 @@ it("lets an app that the owner approved change the profile and post a picture", 
   const read = await appToken(apEnv, "read");
   expect(read.consent).toContain("It can't post or change anything.");
   const { token, consent } = await appToken(apEnv, "read write follow");
-  expect(consent).toContain("<strong>post, reply, follow, block and change the profile</strong>");
+  expect(consent).toContain("<strong>post, reply, follow, report, block accounts or whole servers, and change the profile</strong>");
   const call = (path: string, init: RequestInit, bearer = token) =>
     siteFetch(apEnv)(`https://dwk.io${path}`, { ...init, headers: { authorization: `Bearer ${bearer}` } });
 

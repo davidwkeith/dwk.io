@@ -45,8 +45,8 @@ as they are.
 ## The copy of Anglesite's Worker
 
 Since step 2, `worker/` is a copy of
-[`Resources/Template/worker`](https://github.com/Anglesite/Anglesite/tree/56d3b27f/Resources/Template/worker)
-at commit `56d3b27f`, without its tests. `scripts/experiments-paths.ts`, `src/lib/` and `utm-codes.json`
+[`Resources/Template/worker`](https://github.com/Anglesite/Anglesite/tree/8736aca9/Resources/Template/worker)
+at commit `8736aca9`, without its tests. `scripts/experiments-paths.ts`, `src/lib/` and `utm-codes.json`
 are the files that it needs. `site-worker/` and `worker.ts` are this site's own code.
 
 `worker/worker.ts` has these changes, each with `dwk.io:` in its comment. **Anglesite needs the same ones
@@ -61,7 +61,6 @@ before step 3**, or the app's publish removes them:
 | `url` and `discoverable` of the actor | The actor's document as it was |
 | Links and addresses in WebFinger | The profile page, and `https://dwk.io/` as an address |
 | `OPTIONS` at `/micropub`, `/media` and `/microsub` | Apps that run in a browser |
-| `/oauth/userinfo` | `@dwk/mastodon-api` has it since beta.12, and the template pins an earlier version |
 | All of `/inbox` to the actor when `INBOX_KV` is not bound | There is no form for messages from visitors |
 
 Posts and profile changes from Mastodon apps, push notifications, `/authorize_interaction` and the join date
