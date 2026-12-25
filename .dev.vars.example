@@ -28,6 +28,9 @@ ACTIVITYPUB_PRIVATE_KEY_PEM="-----BEGIN PRIVATE KEY-----
 # Optional: Ed25519 private JWK, one line, single-quoted, for FEP-8b32 proofs on deliveries,
 # e.g. '{"kty":"OKP","crv":"Ed25519","x":"…","d":"…"}' (CLAUDE.md has the node one-liner).
 ACTIVITYPUB_INTEGRITY_KEY=
+# Optional: P-256 private JWK, same form as VC_SIGNING_KEY below, for push notifications to
+# Mastodon apps. Use a key of its own, not the production one.
+WEB_PUSH_KEY=
 # Owner publish endpoints; also turns on Micropub → fediverse syndication.
 ACTIVITYPUB_PUBLISH_TOKEN=
 
