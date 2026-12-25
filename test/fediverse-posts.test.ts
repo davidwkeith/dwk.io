@@ -102,6 +102,16 @@ describe("noteView", () => {
     expect(view.body).toMatch(/<p>Look<\/p><\/div><details><summary>Sensitive content<\/summary><img [^>]*><\/details>/);
   });
 
+  it("shows the options of a poll, and the votes only when they are known", () => {
+    const poll = { id, content: "<p>Tea or coffee?</p>", endTime: "2999-12-26T08:05:00Z" };
+    const open = noteView({ ...poll, oneOf: [{ name: "Tea <b>", replies: { totalItems: 1 } }, { name: "Coffee", replies: { totalItems: 2 } }] });
+    expect(open.body).toContain("<ul><li>Tea &lt;b&gt; (1 vote)</li><li>Coffee (2 votes)</li></ul><p>The poll ends on <time datetime=\"2999-12-26T08:05:00.000Z\">December 26, 2999, 08:05 UTC</time></p>");
+    const hidden = noteView({ ...poll, anyOf: [{ name: "Tea", replies: { totalItems: null } }, { name: "Coffee" }] });
+    expect(hidden.body).toContain("<ul><li>Tea</li><li>Coffee</li></ul>");
+    expect(noteView({ ...poll, oneOf: [{ name: "Tea" }], endTime: "2026-10-26T08:05:00Z" }).body).toContain("<p>The poll ended on <time");
+    expect(noteView({ id, content: "x" }).body).not.toContain("The poll");
+  });
+
   it("links the post it answers, and never a script address", () => {
     const reply = noteView({ id, content: "<p>Yes &amp; no<br>ok</p>", inReplyTo: "https://social.example/1", to: [PUBLIC] });
     expect(reply.title).toBe("Yes & no ok");
