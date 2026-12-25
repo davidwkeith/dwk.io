@@ -49,10 +49,10 @@
     "wrangler": "^4.177.0"
   },
   "dependencies": {
-    "@dwk/activitypub": "1.0.0-beta.32",
+    "@dwk/activitypub": "1.0.0-beta.33",
     "@dwk/mcp": "1.0.0",
     "@dwk/mf2": "1.0.1",
-    "@dwk/micropub": "1.0.0-beta.10",
+    "@dwk/micropub": "1.0.0-beta.11",
     "@dwk/microsub": "1.0.1",
     "@dwk/solid-oidc": "1.0.0",
     "@dwk/solid-pod": "1.0.0-beta.8",
