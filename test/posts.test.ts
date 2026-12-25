@@ -1,6 +1,6 @@
 import type { Mf2Object, MicropubCommands, PostRecord } from "@dwk/micropub";
 import { describe, expect, it } from "vitest";
-import { generatePostUrl, titleOf, viewOf } from "../site-worker/posts";
+import { generatePostUrl, titleOf, viewOf } from "../worker/posts";
 
 function record(properties: Record<string, unknown[]>, overrides: Partial<PostRecord> = {}): PostRecord {
   return { url: "https://dwk.io/posts/x", type: "h-entry", properties, deleted: false, createdAt: 1_760_000_000, updatedAt: 1_760_000_100, ...overrides };

@@ -1,21 +1,46 @@
-// Fediverse backfeed (site-worker/backfeed.ts): replies, likes and boosts of the
+// Fediverse backfeed (worker/backfeed.ts): replies, likes and boosts of the
 // actor's Notes show up on the posts they were syndicated from, and go away
 // when withdrawn. Inbound activities are written straight into the actor's
 // inbox, as its (signature-verified) inbox handler would store them.
-import { createIndieAuthStore } from "@dwk/indieauth";
-import { createMicropubStore, FEDIVERSE_TARGET_UID } from "@dwk/micropub";
+import { createIndieAuthStore, signAccessToken } from "@dwk/indieauth";
+import { createMicropub, createMicropubStore, FEDIVERSE_TARGET_UID } from "@dwk/micropub";
 import { env, runInDurableObject } from "cloudflare:test";
 import { beforeEach, expect, it, vi } from "vitest";
-import { backfeedFediverse, MAX_CHANGES_PER_RUN } from "../site-worker/backfeed";
-import * as config from "../site-worker/config";
-import { withObjects } from "../site-worker/objects";
-import { siteFetch } from "../site-worker/route";
-import { actorEnv, micropub } from "./actor";
+import { backfeedFediverse, MAX_CHANGES_PER_RUN } from "../worker/backfeed";
+import * as config from "../worker/config";
+import type { Ctx, Env } from "../worker/env";
+import { siteFetch } from "../worker/mounts";
+import { withObjects } from "../worker/objects";
 import { resetD1 } from "./reset";
 
 const ALICE = "https://remote.example/users/alice";
 const BOB = "https://other.example/users/bob";
 const PUBLIC = "https://www.w3.org/ns/activitystreams#Public";
+
+function pem(label: string, der: ArrayBuffer) {
+  const b64 = btoa(String.fromCharCode(...new Uint8Array(der)));
+  return `-----BEGIN ${label}-----\n${b64.match(/.{1,64}/g)!.join("\n")}\n-----END ${label}-----\n`;
+}
+
+async function actorEnv(): Promise<Env> {
+  const keys = (await crypto.subtle.generateKey(
+    { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+    true,
+    ["sign", "verify"],
+  )) as CryptoKeyPair;
+  return {
+    ...withObjects(env),
+    ACTIVITYPUB_PUBLISH_TOKEN: "test-publish-token",
+    ACTIVITYPUB_PUBLIC_KEY_PEM: pem("PUBLIC KEY", (await crypto.subtle.exportKey("spki", keys.publicKey)) as ArrayBuffer),
+    ACTIVITYPUB_PRIVATE_KEY_PEM: pem("PRIVATE KEY", (await crypto.subtle.exportKey("pkcs8", keys.privateKey)) as ArrayBuffer),
+  };
+}
+
+async function bearer(scope: string) {
+  const minted = await signAccessToken(env.TOKEN_SIGNING_KEY!, { issuer: "https://dwk.io", me: config.me, clientId: "https://quill.p3k.io/", scope, lifetimeSeconds: 3600 });
+  await createIndieAuthStore(env).recordToken({ jti: minted.claims.jti, clientId: "https://quill.p3k.io/", me: config.me, scope, jkt: "", issuedAt: minted.claims.iat, expiresAt: minted.claims.exp });
+  return minted.token;
+}
 
 beforeEach(async () => {
   await resetD1();
@@ -26,11 +51,21 @@ beforeEach(async () => {
 /** A post syndicated to the fediverse, and its Note's IRI. */
 async function syndicatedPost() {
   const apEnv = await actorEnv();
-  const res = await micropub(apEnv, "create", { h: "entry", content: "Hello, fediverse", "mp-syndicate-to": FEDIVERSE_TARGET_UID });
+  const pending: Promise<unknown>[] = [];
+  const ctx = { waitUntil: (p: Promise<unknown>) => pending.push(p), passThroughOnException() {} } as unknown as Ctx;
+  const res = await createMicropub(config.micropub(apEnv, siteFetch(apEnv)))(
+    new Request("https://dwk.io/micropub", {
+      method: "POST",
+      headers: { authorization: `Bearer ${await bearer("create")}` },
+      body: new URLSearchParams({ h: "entry", content: "Hello, fediverse", "mp-syndicate-to": FEDIVERSE_TARGET_UID }),
+    }),
+    apEnv,
+    ctx,
+  );
+  await Promise.all(pending);
   const permalink = res.headers.get("location")!;
   const [note] = (await createMicropubStore(apEnv).getPost(permalink))!.properties.syndication as string[];
-  const { ACTOR } = withObjects(apEnv);
-  const stub = ACTOR.get(ACTOR.idFromName(config.actorIri));
+  const stub = apEnv.ACTOR.get(apEnv.ACTOR.idFromName(config.actorIri));
   return { apEnv, permalink, note: note!, stub };
 }
 

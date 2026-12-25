@@ -20,7 +20,7 @@ export default defineConfig({
     // Anglesite's block and component editors. It does nothing outside `astro dev`.
     anglesiteHarness(),
     // The Worker renders posts into /post-shell/; it isn't a page of its own.
-    // It serves the posts' own sitemap (site-worker/site.ts), listed in the index here.
+    // It serves the posts' own sitemap (worker/site.ts), listed in the index here.
     sitemap({ filter: (page) => !page.includes('/post-shell/'), customSitemaps: ['https://dwk.io/sitemap-posts.xml'] }),
     // Keep after the others so it sees every file they write.
     postbuild(),

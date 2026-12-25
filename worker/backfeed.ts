@@ -8,10 +8,9 @@
 import { listInteractions, resolveConfig, type Interaction } from "@dwk/activitypub";
 import { sanitizeHtml } from "@dwk/mf2";
 import { createD1Inbox, type VerifiedMention } from "@dwk/webmention";
-import { activityPubConfig } from "#anglesite-worker";
 import { site } from "../src/data/site";
 import * as config from "./config";
-import { anglesiteEnv, type Env } from "./env";
+import type { Env } from "./env";
 import { httpUrl } from "./html";
 
 // Shares the dwk-indieauth database; the name is disjoint from every package's.
@@ -50,10 +49,8 @@ async function toMention(item: Interaction): Promise<VerifiedMention | null> {
 }
 
 export async function backfeedFediverse(env: Env): Promise<void> {
-  const actorEnv = anglesiteEnv(env);
-  const actorConfig = activityPubConfig(new Request(config.actorIri), actorEnv);
-  // No actor keys, no actor: nothing to backfeed (its address answers 503 too).
-  if (!actorConfig) return;
+  // No actor keys, no actor: nothing to backfeed (the mount answers 503 too).
+  if (!env.ACTIVITYPUB_PUBLIC_KEY_PEM) return;
   const db = env.WEBMENTION_INBOX!;
   const inbox = createD1Inbox(db);
   await db
@@ -62,7 +59,7 @@ export async function backfeedFediverse(env: Env): Promise<void> {
     )
     .run();
 
-  const items = await listInteractions({ config: resolveConfig(actorConfig), actor: actorEnv.ACTOR, limit: SNAPSHOT_LIMIT });
+  const items = await listInteractions({ config: resolveConfig(config.activitypub(env)), actor: env.ACTOR, limit: SNAPSHOT_LIMIT });
   // A full page may have left the oldest interactions out: then they can't be told apart from
   // undone ones, so this run only adds and updates.
   const complete = items.length < SNAPSHOT_LIMIT;

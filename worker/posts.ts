@@ -93,18 +93,9 @@ export function titleOf(record: PostRecord) {
   return text.length > 60 ? `${text.slice(0, 59)}…` : text || "Note";
 }
 
-/**
- * Drafts and private posts are never served, and neither are posts for contacts only
- * (`visibility: contacts`, which Anglesite's Worker knows); unlisted ones only at their permalink.
- */
+/** Drafts and private posts are never served; unlisted ones only at their permalink. */
 export function isPublic(record: PostRecord) {
-  const visibility = first(record.properties, "visibility");
-  return (
-    !record.deleted &&
-    first(record.properties, "post-status") !== "draft" &&
-    // Any other value is not one that this page can honor, so it hides the post.
-    (visibility === undefined || visibility === "public" || visibility === "unlisted")
-  );
+  return !record.deleted && first(record.properties, "post-status") !== "draft" && first(record.properties, "visibility") !== "private";
 }
 
 function isListed(record: PostRecord) {
@@ -159,7 +150,7 @@ function photosHtml(props: Props) {
 /**
  * The part of a post that links out on its author's behalf: the response
  * context and the content. Its links are the post's Webmention targets
- * (site-worker/outbox.ts); syndication copies and photos are left out.
+ * (worker/outbox.ts); syndication copies and photos are left out.
  */
 export function outboundHtml(record: PostRecord) {
   return contextHtml(record.properties) + contentOf(record.properties).html;
@@ -304,7 +295,7 @@ export async function servePosts(request: Request, env: Env): Promise<Response> 
       jsonLd: { "@context": "https://schema.org", "@type": "Blog", name: `${site.title}: Posts`, url: pageUrl, author: schema.author },
       isEntry: false,
     });
-    // The h-feed is a WebSub topic (site-worker/config.ts), so it names its hub.
+    // The h-feed is a WebSub topic (worker/config.ts), so it names its hub.
     const res = new Response(page.body, page);
     res.headers.set("link", `<${site.hub}>; rel="hub", <${pageUrl}>; rel="self"`);
     return res;
