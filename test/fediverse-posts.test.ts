@@ -149,6 +149,15 @@ describe("noteView", () => {
     expect(noteView({ id, content: "x", inReplyTo: "javascript:alert(1)" }).body).not.toContain("javascript:");
   });
 
+  it("names a quote by its own text, and links the quoted post on the page", () => {
+    const link = '<p class="quote-inline">RE: <a href="https://social.example/1" rel="nofollow noopener">https://social.example/1</a></p>';
+    const quote = noteView({ id, content: `${link}<p>So true</p>` });
+    expect(quote.title).toBe("So true");
+    expect(quote.description).toBe("So true");
+    expect(quote.body).toContain(`${link}<p>So true</p>`);
+    expect(noteView({ id, content: link }).title).toBe("Post");
+  });
+
   it("knows an unlisted post, and links a picture from another site", () => {
     const view = noteView({ id, content: "x", to: ["https://dwk.io/users/dwk/followers"], attachment: { type: "Image", url: "https://other.example/a.png" } });
     expect(view.isListed).toBe(false);
