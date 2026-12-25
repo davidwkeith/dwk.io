@@ -45,8 +45,8 @@ as they are.
 ## The copy of Anglesite's Worker
 
 Since step 2, `worker/` is a copy of
-[`Resources/Template/worker`](https://github.com/Anglesite/Anglesite/tree/21cd3816/Resources/Template/worker)
-at commit `21cd3816`, without its tests. `scripts/experiments-paths.ts`, `src/lib/` and `utm-codes.json`
+[`Resources/Template/worker`](https://github.com/Anglesite/Anglesite/tree/6360a398/Resources/Template/worker)
+at commit `6360a398`, without its tests. `scripts/experiments-paths.ts`, `src/lib/` and `utm-codes.json`
 are the files that it needs. `site-worker/` and `worker.ts` are this site's own code.
 
 `worker/worker.ts` has these changes, each with `dwk.io:` in its comment. **Anglesite needs the same ones
@@ -67,9 +67,6 @@ Posts and profile changes from Mastodon apps, push notifications, `/authorize_in
 are in Anglesite since [pull request 2738](https://github.com/Anglesite/Anglesite/pull/2738). For step 3,
 `.site-config` needs `MASTODON_API_WRITES_SINCE` and `AP_PUBLISHED` with the values in `site-worker/env.ts`.
 Another time in the first one signs out each Mastodon app that can post.
-
-This site has newer `@dwk` packages than the template at that commit. Anglesite needs the same ones before
-step 3, or the app's publish goes back to the older ones.
 
 To update the copy, compare it with the template at the new commit, keep these changes, and write the new
 commit here.
