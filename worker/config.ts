@@ -293,9 +293,10 @@ export function mastodonApi(env: Env): Omit<MastodonApiConfig, "backend"> {
       // Without it clients render the epoch.
       createdAt: JOINED,
     },
-    // An app that the owner approved with the `write` or `follow` scope can post, reply,
-    // edit, delete, pin, like, boost, bookmark, follow, mute and block as @dwk@dwk.io, and
-    // keep lists and filters. A Note that a site post was syndicated to is not the app's to
+    // An app that the owner approved with the `write` or `follow` scope can post (also
+    // a poll, or at a later time), reply, edit, delete, pin, vote, like, boost, bookmark,
+    // follow, mute, block (also a whole server) and report as @dwk@dwk.io, and keep lists
+    // and filters. A Note that a site post was syndicated to is not the app's to
     // edit or delete (422). With the `MEDIA` bucket, it can also post pictures and change
     // the avatar and the header.
     allowWrites: true,

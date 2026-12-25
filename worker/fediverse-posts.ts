@@ -26,6 +26,10 @@ export interface Note {
   readonly to?: unknown;
   readonly inReplyTo?: unknown;
   readonly attachment?: unknown;
+  /** The options of a poll (`Question`): one choice, or more than one. */
+  readonly oneOf?: unknown;
+  readonly anyOf?: unknown;
+  readonly endTime?: unknown;
 }
 
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value]);
@@ -65,6 +69,19 @@ function attachmentHtml(value: unknown) {
   return `<img class="u-photo" src="${escapeHtml(src)}" alt="${alt}"${size}>`;
 }
 
+/** The options of a poll, with their votes when the poll does not hide them, and its end. */
+function pollHtml({ oneOf, anyOf, endTime }: Note) {
+  const options = list(anyOf ?? oneOf).map((option) => {
+    const { name, replies } = (option ?? {}) as { name?: unknown; replies?: { totalItems?: unknown } | null };
+    const votes = replies?.totalItems;
+    const count = typeof votes === "number" ? ` (${votes} ${votes === 1 ? "vote" : "votes"})` : "";
+    return `<li>${escapeHtml(string(name) ?? "")}${count}</li>`;
+  });
+  if (options.length === 0) return "";
+  const end = date(endTime);
+  return `<ul>${options.join("")}</ul>${end ? `<p>End of the poll: ${timeTag(end, "poll-end")}</p>` : ""}`;
+}
+
 export function noteView(note: Note) {
   // The owner's own HTML; the CSP still keeps any script in it from running.
   const content = string(note.content) ?? "";
@@ -78,6 +95,7 @@ export function noteView(note: Note) {
   const attachments = list(note.attachment).map(attachmentHtml).join("");
   const main =
     `<div class="e-content${name ? "" : " p-name"}">${content}</div>` +
+    pollHtml(note) +
     (attachments && note.sensitive === true && !warning ? `<details><summary>Sensitive content</summary>${attachments}</details>` : attachments);
   const body =
     `<article class="h-entry">` +
