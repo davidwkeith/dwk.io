@@ -1,6 +1,6 @@
 // The page a browser gets at the address of a post on the actor, which is the link
 // that Mastodon apps give for it. Other servers keep getting the AS2 document there.
-import { env as testEnv } from "cloudflare:test";
+import { env as testEnv, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { noteView } from "../worker/fediverse-posts";
 import type { Env } from "../worker/env";
@@ -82,6 +82,36 @@ describe("the page of a post on the actor", () => {
     };
     expect(await statusFor("everyone", PUBLIC)).toBe(200);
     expect(await statusFor("followers", "https://dwk.io/users/dwk/followers")).toBe(404);
+  });
+});
+
+describe("the permission to quote a post", () => {
+  it("is open to every server, at its own address on the actor", async () => {
+    const quoted = await publish({ content: "<p>Quote me</p>" });
+    const approval = "https://dwk.io/users/dwk/quote_authorizations/1";
+    const post = "https://other.example/posts/1";
+    const objects = env.ACTOR;
+    await runInDurableObject(objects.get(objects.idFromName("https://dwk.io/users/dwk")), (_instance, state) => {
+      state.storage.sql.exec(
+        `INSERT INTO quote (post, actor, quoted, state, approval) VALUES (?, 'https://other.example/users/a', ?, 'accepted', ?)`,
+        post,
+        quoted,
+        approval,
+      );
+    });
+    for (const accept of [AS2, BROWSER]) {
+      const res = await open(approval, accept);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toContain("application/activity+json");
+      expect(await res.json()).toMatchObject({
+        id: approval,
+        type: "QuoteAuthorization",
+        attributedTo: "https://dwk.io/users/dwk",
+        interactingObject: post,
+        interactionTarget: quoted,
+      });
+    }
+    expect((await open("https://dwk.io/users/dwk/quote_authorizations/2", AS2)).status).toBe(404);
   });
 });
 
