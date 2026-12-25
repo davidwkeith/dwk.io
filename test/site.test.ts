@@ -175,6 +175,15 @@ describe("webmentions", () => {
     expect(html).toContain("Likes (1)");
   });
 
+  it("cleans a reply's stored content again, for rows from an older version", async () => {
+    const inbox = createD1Inbox(env.WEBMENTION_INBOX!);
+    const content = '<p onclick="x()">Nice <b>work</b></p><script>alert(1)</script><a href="https://alice.example/more">more</a>';
+    await inbox.store({ source: "https://alice.example/old", target: "https://dwk.io/anglesite/", verifiedAt: Date.now(), interactionType: "reply", author: { name: "Alice" }, content });
+    const html = await (await get("/anglesite/")).text();
+    expect(html).toContain('<div class="e-content p-name"><p>Nice <b>work</b></p><a href="https://alice.example/more" rel="ugc nofollow">more</a></div>');
+    expect(html).not.toContain("alert(1)");
+  });
+
   it("says so when a page has none", async () => {
     expect(await (await get("/anglesite/")).text()).toContain('<div data-webmentions="https://dwk.io/anglesite/"><p>No responses yet.</p></div>');
   });

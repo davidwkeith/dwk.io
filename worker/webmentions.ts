@@ -5,6 +5,7 @@
 // (https://indieweb.org/comments-presentation). Authors' avatars go through
 // `/webmention-avatar`, since the CSP only loads images from this origin; the
 // component's form posts to `/webmention` and comes back with a notice.
+import { sanitizeHtml } from "@dwk/mf2";
 import { createD1Inbox, safeFetch, type VerifiedMention } from "@dwk/webmention";
 import { site } from "../src/data/site";
 import * as config from "./config";
@@ -26,10 +27,21 @@ async function mentionsFor(env: Env, target: string) {
   const variants = [target, target.endsWith("/") ? target.slice(0, -1) : `${target}/`];
   const lists = await Promise.all(variants.map((t) => inbox.list(t)));
   const seen = new Set<string>();
-  return lists
+  const mentions = lists
     .flat()
     .filter((m) => !seen.has(m.source) && seen.add(m.source))
     .sort((a, b) => (a.publishedAt ?? a.verifiedAt) - (b.publishedAt ?? b.verifiedAt));
+  return Promise.all(mentions.map(withCleanContent));
+}
+
+/**
+ * The inbox keeps the content as `@dwk/mf2` cleaned it when it came. Clean it
+ * again, so that an older row also follows the rules of the version in use.
+ * Only a reply shows its content ({@link renderMention}), and the work is not small.
+ */
+async function withCleanContent(mention: VerifiedMention): Promise<VerifiedMention> {
+  if (mention.interactionType !== "reply" || !mention.content) return mention;
+  return { ...mention, content: await sanitizeHtml(mention.content, { baseUrl: mention.source }) };
 }
 
 export const AVATAR_PATH = "/webmention-avatar";
@@ -53,8 +65,8 @@ function authorCard(mention: VerifiedMention) {
 function renderMention(mention: VerifiedMention, property: string) {
   const source = escapeHtml(mention.source);
   const date = new Date(mention.publishedAt ?? mention.verifiedAt);
-  // `content` is already sanitized by @dwk/webmention (formatting allowlist,
-  // `rel="ugc nofollow"` links), so it is inserted as HTML.
+  // `content` is sanitized (formatting allowlist, `rel="ugc nofollow"` links):
+  // by @dwk/webmention when it came, and by `mentionsFor`. So it is inserted as HTML.
   const content = mention.interactionType === "reply" && mention.content ? `<div class="e-content p-name">${mention.content}</div>` : "";
   return (
     `<li class="${property} h-cite">${authorCard(mention)} · ` +
