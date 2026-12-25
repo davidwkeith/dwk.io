@@ -55,6 +55,9 @@ function textOf(html: string) {
     .trim();
 }
 
+// `@dwk/activitypub` starts a quote with the link to the quoted post, for apps that do not show quotes.
+const QUOTE_LINK = /^<p class="quote-inline">[^]*?<\/p>/;
+
 const cut = (text: string, length: number) => (text.length > length ? `${text.slice(0, length - 1)}…` : text);
 
 function attachmentHtml(value: unknown) {
@@ -95,7 +98,7 @@ export function noteView(note: Note) {
   const warning = string(note.summary);
   const published = date(note.published);
   // A content warning also stands in for the text in the title and in link previews.
-  const text = warning ?? textOf(content);
+  const text = warning ?? textOf(content.replace(QUOTE_LINK, ""));
   const replyTo = httpUrl(note.inReplyTo);
   // Without a warning, `sensitive` is about the pictures alone, as Mastodon shows it.
   const attachments = list(note.attachment).map(attachmentHtml).join("");
