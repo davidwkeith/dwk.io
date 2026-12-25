@@ -28,6 +28,7 @@ beforeEach(async () => {
   await post("note", { content: ['A note "><script>alert(1)</script>'], "in-reply-to": ["https://example.com/post"], published: ["2026-10-21T10:00:00Z"] });
   await post("draft", { name: ["Draft"], content: ["x"], "post-status": ["draft"] });
   await post("private", { name: ["Private"], content: ["x"], visibility: ["private"] });
+  await post("contacts", { name: ["Contacts"], content: ["x"], visibility: ["contacts"] });
   await post("unlisted", { name: ["Unlisted"], content: ["x"], visibility: ["unlisted"] });
 });
 
@@ -37,13 +38,13 @@ describe("posts", () => {
     expect((await get("/posts/hello/")).headers.get("location")).toBe("https://dwk.io/posts/hello");
   });
 
-  it("lists public posts newest first as an h-feed, leaving out drafts, private, and unlisted ones", async () => {
+  it("lists public posts newest first as an h-feed, leaving out drafts, private, contacts-only, and unlisted ones", async () => {
     const res = await get("/posts/");
     expect(res.status).toBe(200);
     const html = await res.text();
     expect(html).toContain('<div class="h-feed">');
     expect(html.indexOf("/posts/note")).toBeLessThan(html.indexOf("/posts/hello"));
-    for (const slug of ["draft", "private", "unlisted"]) expect(html).not.toContain(`/posts/${slug}`);
+    for (const slug of ["draft", "private", "contacts", "unlisted"]) expect(html).not.toContain(`/posts/${slug}`);
     // The index takes no webmentions.
     expect(html).not.toContain("data-webmentions");
     // Each entry carries its content, for readers following the h-feed: a
@@ -81,9 +82,27 @@ describe("posts", () => {
     expect(html).toContain('<a class="u-in-reply-to" href="https://example.com/post">');
   });
 
-  it("serves unlisted posts at their permalink but never drafts, private, or unknown posts", async () => {
+  it("serves unlisted posts at their permalink but never drafts, private, contacts-only, or unknown posts", async () => {
     expect((await get("/posts/unlisted")).status).toBe(200);
-    for (const path of ["/posts/draft", "/posts/private", "/posts/missing"]) expect((await get(path)).status).toBe(404);
+    for (const path of ["/posts/draft", "/posts/private", "/posts/contacts", "/posts/missing"]) expect((await get(path)).status).toBe(404);
+  });
+
+  it("hides a post if any of its values hides it, as after an update that adds one", async () => {
+    await post("published", { content: ["x"], "post-status": ["published"], visibility: ["public"] });
+    await post("now-draft", { content: ["x"], "post-status": ["published", "draft"] });
+    await post("now-contacts", { content: ["x"], visibility: ["public", "contacts"] });
+    expect((await get("/posts/published")).status).toBe(200);
+    const list = await (await get("/posts/")).text();
+    for (const slug of ["now-draft", "now-contacts"]) {
+      expect((await get(`/posts/${slug}`)).status).toBe(404);
+      expect(list).not.toContain(`/posts/${slug}`);
+    }
+  });
+
+  it("hides a post whose visibility it doesn't know", async () => {
+    await post("circle", { name: ["Circle"], content: ["x"], visibility: ["circle"] });
+    expect((await get("/posts/circle")).status).toBe(404);
+    expect(await (await get("/posts/")).text()).not.toContain("/posts/circle");
   });
 
   it("keeps the shell from being a page of its own", async () => {
@@ -97,7 +116,7 @@ describe("feeds", () => {
     const urls = feed.items.map((i) => i.url);
     expect(urls.slice(0, 2)).toEqual(["https://dwk.io/posts/note", "https://dwk.io/posts/hello"]);
     expect(urls).toContain("https://dwk.io/anglesite/");
-    expect(urls.some((u) => /draft|private|unlisted/.test(u))).toBe(false);
+    expect(urls.some((u) => /draft|private|contacts|unlisted/.test(u))).toBe(false);
     // A note has no title; the projects keep theirs.
     expect(feed.items[0].title).toBeUndefined();
     const dates = feed.items.map((i) => i.date_published);
@@ -140,7 +159,7 @@ describe("feeds", () => {
     expect(xml).toContain("<entry><title>Hello IndieWeb</title>");
     expect(xml).toContain("<id>https://dwk.io/posts/hello</id>");
     expect(xml).toContain('<category term="indieweb"/>');
-    expect(xml).not.toContain("/posts/unlisted");
+    for (const slug of ["draft", "private", "contacts", "unlisted"]) expect(xml).not.toContain(`/posts/${slug}`);
     expect(xml.trimEnd().endsWith("</feed>")).toBe(true);
   });
 });
@@ -181,7 +200,7 @@ describe("sitemap and llms.txt", () => {
     expect(xml).toContain("<loc>https://dwk.io/posts/</loc>");
     expect(xml).toContain("<url><loc>https://dwk.io/posts/hello</loc><lastmod>2025-10-09T08:53:20.000Z</lastmod></url>");
     expect(xml).toContain("<loc>https://dwk.io/posts/note</loc>");
-    for (const slug of ["draft", "private", "unlisted"]) expect(xml).not.toContain(`/posts/${slug}`);
+    for (const slug of ["draft", "private", "contacts", "unlisted"]) expect(xml).not.toContain(`/posts/${slug}`);
   });
 
   it("is still a valid sitemap when the posts can't be read", async () => {
@@ -196,7 +215,7 @@ describe("sitemap and llms.txt", () => {
     expect(text).toContain("All posts: https://dwk.io/posts/");
     expect(text.indexOf("## Projects")).toBeLessThan(text.indexOf("## Posts"));
     expect(text.indexOf("## Posts")).toBeLessThan(text.indexOf("## Optional"));
-    expect(text).not.toContain("/posts/unlisted");
+    for (const slug of ["draft", "private", "contacts", "unlisted"]) expect(text).not.toContain(`/posts/${slug}`);
   });
 
   it("leaves llms.txt as built when the posts can't be read", async () => {

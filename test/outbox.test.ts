@@ -98,12 +98,13 @@ describe("sendPostWebmentions", () => {
     expect(web.take()).toEqual([]);
   });
 
-  it("never notifies for a draft, and retracts a post made private", async () => {
+  it.each(["private", "contacts"])("never notifies for a draft or a hidden post, and retracts one hidden later (%s)", async (visibility) => {
     await post("draft", { "in-reply-to": ["https://alice.example/post"], "post-status": ["draft"] });
-    await post("later-private", { "in-reply-to": ["https://bob.example/post"] });
+    await post("hidden", { "in-reply-to": ["https://carol.example/post"], visibility: [visibility] });
+    await post("later-hidden", { "in-reply-to": ["https://bob.example/post"] });
     await run();
     expect(web.take()).toEqual(["https://bob.example/post"]);
-    await store().updateProperties("https://dwk.io/posts/later-private", { "in-reply-to": ["https://bob.example/post"], visibility: ["private"] }, NOW + 60);
+    await store().updateProperties("https://dwk.io/posts/later-hidden", { "in-reply-to": ["https://bob.example/post"], visibility: [visibility] }, NOW + 60);
     await run();
     expect(web.take()).toEqual(["https://bob.example/post"]);
     await run();

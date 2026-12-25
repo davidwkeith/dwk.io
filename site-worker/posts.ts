@@ -93,22 +93,22 @@ export function titleOf(record: PostRecord) {
   return text.length > 60 ? `${text.slice(0, 59)}…` : text || "Note";
 }
 
+/** The visibilities this page can honor: everyone who has the address can read the post. */
+const OPEN_VISIBILITIES: readonly unknown[] = ["public", "unlisted"];
+
 /**
- * Drafts and private posts are never served, and neither are posts for contacts only
- * (`visibility: contacts`, which Anglesite's Worker knows); unlisted ones only at their permalink.
+ * Drafts, private posts and posts for contacts only are never served; unlisted
+ * ones only at their permalink. The page has no reader sign-in, so a visibility
+ * it doesn't know hides the post too.
  */
 export function isPublic(record: PostRecord) {
-  const visibility = first(record.properties, "visibility");
-  return (
-    !record.deleted &&
-    first(record.properties, "post-status") !== "draft" &&
-    // Any other value is not one that this page can honor, so it hides the post.
-    (visibility === undefined || visibility === "public" || visibility === "unlisted")
-  );
+  // Every value counts: a client's `add` update puts "draft" after "published".
+  const { "post-status": status = [], visibility = [] } = record.properties;
+  return !record.deleted && status.every((v) => v === "published") && visibility.every((v) => OPEN_VISIBILITIES.includes(v));
 }
 
 function isListed(record: PostRecord) {
-  return isPublic(record) && first(record.properties, "visibility") !== "unlisted";
+  return isPublic(record) && !record.properties.visibility?.includes("unlisted");
 }
 
 // --- Rendering --------------------------------------------------------------
@@ -312,7 +312,7 @@ export async function servePosts(request: Request, env: Env): Promise<Response> 
 
   const record = await createMicropubStore(env).getPost(pageUrl);
   // A deleted post is Gone, so receivers re-verifying its webmentions drop them
-  // (Webmention §3.1.5); a draft or private one may yet appear, so it's a 404.
+  // (Webmention §3.1.5); a hidden one (a draft, say) may yet appear, so it's a 404.
   if (record?.deleted) {
     const page = await notFound();
     return new Response(page.body, { status: 410, statusText: "Gone", headers: page.headers });
