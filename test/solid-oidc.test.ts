@@ -5,8 +5,17 @@
 import { generateSigningJwk, importSigningKey, mintAccessToken, type Jwk } from "@dwk/solid-oidc";
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import * as config from "../worker/config";
-import { signConsent, verifyLoginRequest } from "../worker/login";
+import * as config from "../site-worker/config";
+import { siteFetch } from "../site-worker/route";
+import { submitPassword } from "./actor";
+
+const oidc = {
+  issuer: "https://dwk.io",
+  authorize: "https://dwk.io/oidc/authorize",
+  token: "https://dwk.io/oidc/token",
+  jwks: "https://dwk.io/oidc/jwks",
+  discovery: "https://dwk.io/.well-known/openid-configuration",
+};
 
 const encoder = new TextEncoder();
 
@@ -42,7 +51,7 @@ async function dpopKey() {
 
 async function accessToken(signingKey: Jwk, jkt: string) {
   const { token } = await mintAccessToken(await importSigningKey(signingKey), {
-    issuer: config.oidc.issuer,
+    issuer: oidc.issuer,
     webid: config.ownerWebId,
     clientId: "https://app.example/id",
     scope: "openid webid",
@@ -63,25 +72,25 @@ const put = async (url: string, token: string, key: Awaited<ReturnType<typeof dp
 
 describe("Solid-OIDC provider", () => {
   it("serves discovery at the site origin, readable cross-origin", async () => {
-    const res = await SELF.fetch(config.oidc.discovery, { headers: { origin: "https://app.example" } });
+    const res = await SELF.fetch(oidc.discovery, { headers: { origin: "https://app.example" } });
     expect(res.status).toBe(200);
     expect(res.headers.get("access-control-allow-origin")).toBe("*");
     expect(await res.json()).toMatchObject({
       issuer: "https://dwk.io",
-      authorization_endpoint: config.oidc.authorize,
-      token_endpoint: config.oidc.token,
-      jwks_uri: config.oidc.jwks,
+      authorization_endpoint: oidc.authorize,
+      token_endpoint: oidc.token,
+      jwks_uri: oidc.jwks,
     });
   });
 
   it("answers the token endpoint's CORS preflight", async () => {
-    const res = await SELF.fetch(config.oidc.token, { method: "OPTIONS", headers: { origin: "https://app.example" } });
+    const res = await SELF.fetch(oidc.token, { method: "OPTIONS", headers: { origin: "https://app.example" } });
     expect(res.status).toBe(204);
     expect(res.headers.get("access-control-allow-headers")).toContain("DPoP");
   });
 
   it("publishes only the public half of its key", async () => {
-    const { keys } = (await (await SELF.fetch(config.oidc.jwks)).json()) as { keys: Record<string, unknown>[] };
+    const { keys } = (await (await SELF.fetch(oidc.jwks)).json()) as { keys: Record<string, unknown>[] };
     expect(keys).toHaveLength(1);
     expect(keys[0]).toMatchObject({ kty: "EC", crv: "P-256", alg: "ES256" });
     expect(keys[0]).not.toHaveProperty("d");
@@ -101,30 +110,24 @@ describe("Solid-OIDC provider", () => {
       code_challenge: await sha256(verifier),
       code_challenge_method: "S256",
     };
-    const res = await SELF.fetch(`${config.oidc.authorize}?${new URLSearchParams(params)}`, { redirect: "manual" });
-    expect(res.status).toBe(302);
+    const res = await SELF.fetch(`${oidc.authorize}?${new URLSearchParams(params)}`, { redirect: "manual" });
+    expect(res.status).toBe(200);
     // A navigation, not a cross-origin fetch: no CORS on the authorize endpoint.
     expect(res.headers.get("access-control-allow-origin")).toBeNull();
-    const loginUrl = new URL(res.headers.get("location")!);
-    expect(`${loginUrl.origin}${loginUrl.pathname}`).toBe(config.auth.login);
-    expect(loginUrl.searchParams.get("flow")).toBe("solid-oidc");
-
-    // The login page accepts the request, and shows the canonical redirect.
-    const login = await verifyLoginRequest(env as never, loginUrl.searchParams);
-    expect(login?.req.redirectUri).toBe(new URL(redirectUri).href);
-
-    // Approving (the page's POST, minus Cloudflare Access) sends the browser back with a consent.
-    const consent = await signConsent(env as never, login!.req, "solid-oidc");
-    const back = await SELF.fetch(`${config.oidc.authorize}?${new URLSearchParams({ ...params, consent })}`, { redirect: "manual" });
+    // The sign-in page shows the canonical redirect.
+    expect(await res.clone().text()).toContain(`<strong>${new URL(redirectUri).href}</strong>`);
+    const approved = await submitPassword(env, res);
+    expect(approved.status).toBe(303);
+    const back = await SELF.fetch(approved.headers.get("location")!, { redirect: "manual" });
     expect(back.status).toBe(302);
     const code = new URL(back.headers.get("location")!).searchParams.get("code");
     expect(code).toBeTruthy();
 
     // The client exchanges the code with the redirect_uri it sent, as sent.
     const key = await dpopKey();
-    const token = await SELF.fetch(config.oidc.token, {
+    const token = await SELF.fetch(oidc.token, {
       method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded", dpop: await key.proof("POST", config.oidc.token) },
+      headers: { "content-type": "application/x-www-form-urlencoded", dpop: await key.proof("POST", oidc.token) },
       body: new URLSearchParams({ grant_type: "authorization_code", code: code!, redirect_uri: redirectUri, client_id: params.client_id, code_verifier: verifier }).toString(),
     });
     expect(token.status, await token.clone().text()).toBe(200);
@@ -137,8 +140,8 @@ describe("Solid-OIDC provider", () => {
     expect(card).toContain("pim:storage <https://dwk.io/pod/>");
   });
 
-  it("is not configured without its signing key", () => {
-    expect(() => config.solidOidc({ ...env, OIDC_SIGNING_KEY: undefined })).toThrow(config.NotConfiguredError);
+  it("is not configured without its signing key", async () => {
+    expect((await siteFetch({ ...env, OIDC_SIGNING_KEY: undefined })(oidc.discovery)).status).toBe(503);
   });
 });
 

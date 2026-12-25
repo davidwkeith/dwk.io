@@ -1,6 +1,6 @@
 // Everything outside the package mounts: the static site from `dist/`, plus
 // the Micropub posts and received webmentions the Worker renders into it.
-// `worker/publish.ts` hashes the WebSub topics through here too, so a new post
+// `site-worker/publish.ts` hashes the WebSub topics through here too, so a new post
 // in the feeds triggers a publish ping like a deploy does.
 import * as config from "./config";
 import type { Env } from "./env";

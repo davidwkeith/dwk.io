@@ -1,6 +1,6 @@
 import type { VerifiedMention } from "@dwk/webmention";
 import { describe, expect, it } from "vitest";
-import { renderMentions } from "../worker/webmentions";
+import { renderMentions } from "../site-worker/webmentions";
 
 const target = "https://dwk.io/anglesite/";
 

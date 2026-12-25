@@ -1,7 +1,7 @@
 import { createMicropubStore } from "@dwk/micropub";
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { publishChangedTopics } from "../worker/publish";
+import { publishChangedTopics } from "../site-worker/publish";
 import { resetD1 } from "./reset";
 
 const TOPICS = ["https://dwk.io/", "https://dwk.io/feed.xml", "https://dwk.io/feed.json", "https://dwk.io/posts/"];

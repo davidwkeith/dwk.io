@@ -1,23 +1,19 @@
-// The Worker's `Env`: the union of every mounted @dwk package's binding
-// fragment (spec/composition-contract.md in davidwkeith/workers), plus this
-// site's own bindings, vars, and secrets. Expressed as an extends-chain so the
-// compiler proves the fragments agree on shared bindings (AUTH_DB, BLOBS,
-// GC_DB, TOKEN_SIGNING_KEY). `cloudflare.config.ts` and, for the Durable
-// Objects, `worker/objects.ts` satisfy it.
+// The Worker's bindings (`cloudflare.config.ts` and the secrets), and how they
+// become the `env` that Anglesite's Worker reads. That Worker takes a site's
+// settings from variables, which the app writes when it publishes. Until the app
+// publishes this site, they come from `src/data/` here.
 import type { ActivityPubEnv } from "@dwk/activitypub";
-import type { AtprotoPdsEnv } from "@dwk/atproto-pds";
-import type { IndieAuthEnv } from "@dwk/indieauth";
-import type { MastodonApiEnv } from "@dwk/mastodon-api";
-import type { MicropubEnv } from "@dwk/micropub";
+import type { MicropubConfig, MicropubEnv } from "@dwk/micropub";
 import type { MicrosubEnv } from "@dwk/microsub";
-import type { RemoteStorageEnv } from "@dwk/remotestorage";
-import type { SolidOidcEnv } from "@dwk/solid-oidc";
 import type { SolidPodEnv } from "@dwk/solid-pod";
-import type { VcEnv } from "@dwk/vc";
-import type { WebAuthnEnv } from "@dwk/webauthn";
 import type { WebmentionEnv, WebmentionHandler } from "@dwk/webmention";
-import type { WebSubEnv } from "@dwk/websub";
-import type { LoginEnv } from "./login";
+import type { WebSubConfig, WebSubEnv } from "@dwk/websub";
+import anglesite from "../anglesite.json";
+import { schema } from "../src/data/schema";
+import { site } from "../src/data/site";
+import * as config from "./config";
+import { withObjects } from "./objects";
+import { siteFetch } from "./route";
 
 // Minimal shape of the native Workers Rate Limiting binding; no published
 // package exports this type, and the Workers runtime globals aren't loaded
@@ -29,51 +25,84 @@ export interface RateLimiter {
 /** The Workers `ExecutionContext`, borrowed from a package handler signature. */
 export type Ctx = Parameters<WebmentionHandler>[2];
 
-export interface Env
-  extends IndieAuthEnv,
-    LoginEnv,
-    WebmentionEnv,
-    MicropubEnv,
-    MicrosubEnv,
-    WebSubEnv,
-    ActivityPubEnv,
-    MastodonApiEnv,
-    RemoteStorageEnv,
-    SolidPodEnv,
-    SolidOidcEnv,
-    WebAuthnEnv,
-    VcEnv,
-    AtprotoPdsEnv {
+export interface Env extends WebmentionEnv, MicropubEnv, MicrosubEnv, WebSubEnv, Omit<SolidPodEnv, "POD"> {
   readonly ASSETS: { fetch(request: Request): Promise<Response> };
   readonly WEBMENTION_RATE_LIMITER: RateLimiter;
-  /** Always bound here; narrows the pod packages' optional `GC_DB`. */
-  readonly GC_DB: NonNullable<SolidPodEnv["GC_DB"]>;
+  /** Counts the sign-in attempts. Not in a Preview, where nobody can sign in. */
+  readonly SOCIAL_KV?: { get(key: string): Promise<string | null>; put(key: string, value: string): Promise<void> };
 
-  // Secrets. Every one of these is optional at the type level so a missing
-  // secret disables the mounts that need it (they answer 503) instead of
-  // taking the whole site down — see `worker/mounts.ts`.
-
-  /**
-   * Shared-secret bearer that acts as the site owner on the test surfaces:
-   * `/admin/init`, `/webmention/send`, the Solid pods (`/pod`, `/dav`,
-   * `/dav-credentials`), remoteStorage writes, WebAuthn registration, and VC
-   * issuance. The `/pod` door also accepts Solid-OIDC tokens from `/oidc`.
-   */
-  readonly OWNER_TOKEN?: string;
-  /** Bearer that resource servers present to the IndieAuth introspection endpoint; unset, it isn't served. */
-  readonly INTROSPECTION_TOKEN?: string;
-  /** ActivityPub actor keypair (PEM; the private half signs deliveries). */
+  // Secrets. A feature whose secret is unset answers 503, and the rest of the
+  // site keeps serving. CLAUDE.md says what each one is.
+  readonly INDIEAUTH_OWNER_PASSWORD?: string;
   readonly ACTIVITYPUB_PUBLIC_KEY_PEM?: string;
   readonly ACTIVITYPUB_PRIVATE_KEY_PEM?: string;
-  /** Ed25519 private JWK (JSON): FEP-8b32 integrity proofs on the actor's deliveries; unset, deliveries carry only the HTTP signature. */
   readonly ACTIVITYPUB_INTEGRITY_KEY?: string;
-  /** VAPID key, a P-256 private JWK (JSON): Web Push to the owner's Mastodon apps; unset, an app cannot subscribe. */
-  readonly WEB_PUSH_KEY?: string;
-  /** Bearer for the actor's owner publish endpoints; also wires Micropub → fediverse syndication. */
   readonly ACTIVITYPUB_PUBLISH_TOKEN?: string;
-  /** AT Protocol session credentials. */
-  readonly ATPROTO_PASSWORD?: string;
-  readonly ATPROTO_JWT_SECRET?: string;
-  /** The Solid-OIDC provider's ES256 signing key: a P-256 private JWK (JSON). */
+  readonly WEB_PUSH_KEY?: string;
   readonly OIDC_SIGNING_KEY?: string;
+}
+
+/** What Anglesite's Worker reads (`WorkerEnv` in `worker/worker.ts`), as far as this site sets it. */
+export interface AnglesiteEnv extends Env {
+  readonly ACTOR: ActivityPubEnv["ACTOR"];
+  readonly POD: SolidPodEnv["POD"];
+  readonly SITE_URL: string;
+  readonly INDIEAUTH_BEARER_TOKENS_SINCE: string;
+  readonly AP_PRIVATE_KEY?: string;
+  readonly AP_PUBLIC_KEY?: string;
+  readonly AP_PUBLISH_TOKEN?: string;
+  readonly AP_INTEGRITY_KEY?: string;
+  readonly AP_ACTOR_SLUG: string;
+  readonly AP_USERNAME: string;
+  readonly AP_SHARED_INBOX: "true";
+  readonly AP_DISPLAY_NAME: string;
+  readonly AP_ICON: string;
+  readonly AP_ALSO_KNOWN_AS: string;
+  readonly AP_PROFILE: string;
+  readonly AP_PUBLISHED: string;
+  readonly MASTODON_API: "true";
+  readonly MASTODON_API_WRITES: "true";
+  /** `SiteOptions` in `worker/worker.ts`. */
+  readonly SITE: {
+    readonly micropub: Pick<MicropubConfig, "generatePostUrl" | "syndicateTo" | "fediverse">;
+    readonly websub: Pick<WebSubConfig, "allowedTopics" | "fetch">;
+    readonly solidPod: { readonly fetch: typeof fetch };
+  };
+}
+
+/** `env` for Anglesite's Worker. */
+export function anglesiteEnv(env: Env): AnglesiteEnv {
+  const { fediverse } = site.identity;
+  return {
+    ...withObjects(env),
+    SITE_URL: site.url,
+    // Before the first token of this site, so that apps such as Quill stay signed in.
+    INDIEAUTH_BEARER_TOKENS_SINCE: "2026-10-21T00:00:00Z",
+    // The live Worker also has secrets named AP_*. They are possibly another key, so
+    // these names must always replace them, also with nothing.
+    AP_PRIVATE_KEY: env.ACTIVITYPUB_PRIVATE_KEY_PEM,
+    AP_PUBLIC_KEY: env.ACTIVITYPUB_PUBLIC_KEY_PEM,
+    AP_PUBLISH_TOKEN: env.ACTIVITYPUB_PUBLISH_TOKEN,
+    AP_INTEGRITY_KEY: env.ACTIVITYPUB_INTEGRITY_KEY,
+    // The last part of the actor's address, which its followers are stored under.
+    AP_ACTOR_SLUG: fediverse.handle,
+    AP_USERNAME: fediverse.handle,
+    AP_SHARED_INBOX: "true",
+    AP_DISPLAY_NAME: schema.author.name,
+    AP_ICON: schema.author.image,
+    AP_ALSO_KNOWN_AS: fediverse.alsoKnownAs.join(","),
+    AP_PROFILE: JSON.stringify({
+      summary: anglesite.fediverse.bio,
+      image: anglesite.fediverse.banner,
+      fields: anglesite.fediverse.links,
+    }),
+    AP_PUBLISHED: config.JOINED,
+    MASTODON_API: "true",
+    MASTODON_API_WRITES: "true",
+    SITE: {
+      micropub: config.micropub(env),
+      websub: { ...config.websubTopics, fetch: siteFetch(env) },
+      solidPod: { fetch: siteFetch(env) },
+    },
+  };
 }

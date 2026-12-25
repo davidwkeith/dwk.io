@@ -4,17 +4,13 @@
 # CLAUDE.md → "Secrets" has what each one does and the commands that generate them.
 # Build-time and deploy variables (GPG key, Cloudflare auth) are in `.env.schema`.
 #
-# A mount whose secret is empty answers 503 `not_configured`; only
-# TOKEN_SIGNING_KEY is needed for the site to serve. Random values:
-# `openssl rand -base64 32`. Multi-line PEMs go in double quotes with real
-# line breaks. ACCESS_TEAM_DOMAIN/ACCESS_AUD are in cloudflare.config.ts.
+# A feature whose secret is empty answers 503, and the site still serves. Random
+# values: `openssl rand -base64 32`. Multi-line PEMs go in double quotes with real
+# line breaks.
 
 TOKEN_SIGNING_KEY=
-# Owner bearer: /admin/init (run once against local D1), /webmention/send,
-# pod and remoteStorage writes, /dav-credentials, WebAuthn registration, VC issuance.
-OWNER_TOKEN=
-# Optional: enables /auth/introspect.
-INTROSPECTION_TOKEN=
+# The password that signs in the owner on each sign-in page. Not the production one.
+INDIEAUTH_OWNER_PASSWORD=
 
 # ActivityPub actor keypair:
 #   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out ap.pem
@@ -28,17 +24,13 @@ ACTIVITYPUB_PRIVATE_KEY_PEM="-----BEGIN PRIVATE KEY-----
 # Optional: Ed25519 private JWK, one line, single-quoted, for FEP-8b32 proofs on deliveries,
 # e.g. '{"kty":"OKP","crv":"Ed25519","x":"…","d":"…"}' (CLAUDE.md has the node one-liner).
 ACTIVITYPUB_INTEGRITY_KEY=
-# Optional: P-256 private JWK, same form as VC_SIGNING_KEY below, for push notifications to
+# Optional: P-256 private JWK, same form as OIDC_SIGNING_KEY below, for push notifications to
 # Mastodon apps. Use a key of its own, not the production one.
 WEB_PUSH_KEY=
 # Owner publish endpoints; also turns on Micropub → fediverse syndication.
 ACTIVITYPUB_PUBLISH_TOKEN=
 
-ATPROTO_PASSWORD=
-ATPROTO_JWT_SECRET=
-
-# P-256 private JWK, one line, single-quoted (CLAUDE.md has the node one-liner).
-VC_SIGNING_KEY='{"kty":"EC","crv":"P-256","x":"…","y":"…","d":"…"}'
-# The Solid-OIDC provider's key: another P-256 private JWK, same form.
+# The Solid-OIDC provider's key: a P-256 private JWK, one line, single-quoted
+# (CLAUDE.md has the node one-liner).
 OIDC_SIGNING_KEY='{"kty":"EC","crv":"P-256","x":"…","y":"…","d":"…"}'
 WEBDAV_PEPPER=

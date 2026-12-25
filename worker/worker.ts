@@ -17,12 +17,15 @@ import {
 } from "@dwk/webmention";
 import {
   createMicropub,
+  type MicropubConfig,
   type MicropubEnv,
 } from "@dwk/micropub";
 import { postUrls } from "./post-type-discovery.ts";
 import {
   createActivityPub,
   createActivitypubMastodonApi,
+  createRemoteInteraction,
+  remoteInteractionLinks,
   ActivityPubObject,
   resolveConfig,
   verifyInboxSignature,
@@ -128,6 +131,18 @@ import { EmailMessage } from "cloudflare:email";
  * fallback representation). Every other unmatched path falls through to static assets.
  */
 
+/**
+ * dwk.io: what this site sets for the packages itself, where the template has one fixed value.
+ * `site-worker/env.ts` puts it in `env`.
+ */
+export interface SiteOptions {
+  /** With `fediverse` set, the package sends a post to followers, and the fan-out here doesn't. */
+  micropub?: Partial<Pick<MicropubConfig, "generatePostUrl" | "syndicateTo" | "fediverse">>;
+  websub?: Partial<Pick<WebSubConfig, "allowedTopics" | "fetch">>;
+  /** A Worker can't fetch its own domain, and the pod reads this site's own keys to check a token. */
+  solidPod?: Pick<SolidPodConfig, "fetch">;
+}
+
 /** Minimal Workers KV surface shared by inbox capture and consent throttling. */
 export interface InboxKV {
   get(key: string): Promise<string | null>;
@@ -135,6 +150,8 @@ export interface InboxKV {
 }
 
 export interface WorkerEnv extends IndieAuthEnv {
+  /** dwk.io: see {@link SiteOptions}. */
+  SITE?: SiteOptions;
   ASSETS?: Fetcher;
   INBOX_KV?: InboxKV;
   SOCIAL_KV?: InboxKV;
@@ -232,6 +249,15 @@ export interface WorkerEnv extends IndieAuthEnv {
   AP_ICON?: string;
   AP_ALSO_KNOWN_AS?: string;
   AP_PROFILE?: string;
+  /** dwk.io: the day the account was made (ISO 8601), for other servers and for the owner's apps. */
+  AP_PUBLISHED?: string;
+  /** dwk.io: the P-256 private JWK that signs push notifications to Mastodon apps — see `resolveWebPush`. */
+  WEB_PUSH_KEY?: string;
+  /**
+   * dwk.io: `"true"` lets a Mastodon app also post, follow and edit the profile, when the owner
+   * approved it for that. Pictures need `MEDIA`.
+   */
+  MASTODON_API_WRITES?: string;
   /**
    * `"true"` while the owner lets Mastodon apps read this actor's account (#2687) — see
    * `handleMastodonApi`. The API has no binding of its own: `ACTOR` and `AUTH_DB` are there for
@@ -853,6 +879,8 @@ function solidPodConfig(request: Request, env: WorkerEnv): SolidPodConfig | null
     issuer: baseUrl,
     jwksUri: `${baseUrl}/oidc/jwks`,
     owner: `${baseUrl}/profile/card#me`,
+    // dwk.io: see `SiteOptions`.
+    ...env.SITE?.solidPod,
   };
 }
 
@@ -1179,6 +1207,8 @@ function handleMicropub(
     // response's Location header already promised — see post-type-discovery.ts and
     // docs/superpowers/specs/2026-07-24-micropub-content-sync-design.md §1.
     generatePostUrl: postUrls(env.MICROPUB_DB, baseUrl),
+    // dwk.io: see `SiteOptions`.
+    ...env.SITE?.micropub,
   });
   const micropubEnv: MicropubEnv = {
     MEDIA: env.MEDIA,
@@ -1200,7 +1230,7 @@ function handleMicropub(
     btoTargets: string[];
   }> = (async () => {
     const empty = { content: "", photos: [], visibility: undefined, btoTargets: [] };
-    if (!env.AP_PUBLISH_TOKEN || request.method !== "POST") return empty;
+    if (!env.AP_PUBLISH_TOKEN || env.SITE?.micropub?.fediverse || request.method !== "POST") return empty;
     const cloned = request.clone();
     try {
       const contentType = cloned.headers.get("content-type") ?? "";
@@ -1640,7 +1670,7 @@ async function sendPostWebmentions(
 async function notifyFeedSubscribers(env: WorkerEnv): Promise<SyndicationOutcome["websub"]> {
   const origin = siteOrigin(env);
   if (!env.WEBSUB_QUEUE || !env.WEBSUB_DB || !origin) return "unavailable";
-  const notify = createPublishNotifier(websubConfig(origin));
+  const notify = createPublishNotifier(websubConfig(origin, env.SITE?.websub));
   const websubEnv: WebSubEnv = { WEBSUB_DB: env.WEBSUB_DB, WEBSUB_QUEUE: env.WEBSUB_QUEUE };
   try {
     await Promise.all(WEBSUB_TOPIC_PATHS.map((path) => notify(websubEnv, `${origin}${path}`)));
@@ -1717,6 +1747,31 @@ export function resolveIntegrityKey(env: Pick<WorkerEnv, "AP_INTEGRITY_KEY">): J
   }
   console.error("activitypub: AP_INTEGRITY_KEY is not an Ed25519 private JWK, so posts carry no proof");
   return undefined;
+}
+
+/**
+ * dwk.io: the options for push notifications to Mastodon apps, from `env.WEB_PUSH_KEY`. As with
+ * {@link resolveIntegrityKey}, an unusable key means no notifications, and not a dead actor.
+ */
+export function resolveWebPush(env: Pick<WorkerEnv, "WEB_PUSH_KEY">, contact: string): ActivityPubConfig["webPush"] {
+  if (!env.WEB_PUSH_KEY) return undefined;
+  try {
+    const key = JSON.parse(env.WEB_PUSH_KEY) as JsonWebKey | null;
+    const isKeyPart = (value: unknown) => typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
+    if (key?.kty === "EC" && key.crv === "P-256" && isKeyPart(key.x) && isKeyPart(key.y) && isKeyPart(key.d)) {
+      return { privateKey: key, contact };
+    }
+  } catch {
+    // Not JSON: the same as any other unusable key.
+  }
+  console.error("activitypub: WEB_PUSH_KEY is not a P-256 private JWK, so apps get no notifications");
+  return undefined;
+}
+
+/** dwk.io: `env.AP_PUBLISHED`, when it is a date. */
+function joinDate(env: Pick<WorkerEnv, "AP_PUBLISHED">): string | undefined {
+  const time = Date.parse(env.AP_PUBLISHED ?? "");
+  return Number.isNaN(time) ? undefined : new Date(time).toISOString();
 }
 
 /**
@@ -1869,6 +1924,10 @@ export function activityPubConfig(request: Request, env: WorkerEnv): ActivityPub
       // entirely when undefined.
       icon: resolveApIcon(env, baseUrl),
       alsoKnownAs: resolveAlsoKnownAs(env),
+      // dwk.io: the join date, the owner's address, and search by people on other servers.
+      published: joinDate(env),
+      url: `${baseUrl}/`,
+      discoverable: true,
       ...resolveApProfile(env, baseUrl),
     },
     // Only meaningful for a Group actor — @dwk/activitypub ignores this for a Person, but the
@@ -1880,6 +1939,10 @@ export function activityPubConfig(request: Request, env: WorkerEnv): ActivityPub
     privateKeyPem: env.AP_PRIVATE_KEY,
     publishToken: env.AP_PUBLISH_TOKEN,
     integrityKey: resolveIntegrityKey(env),
+    // dwk.io: a profile change from a Mastodon app is stored with the actor and wins over the values
+    // above. When apps can't write, followers get the values above again.
+    editableProfile: hasMastodonApi(env) && hasMastodonWrites(env),
+    webPush: hasMastodonApi(env) && env.AUTH_DB ? resolveWebPush(env, `${baseUrl}/`) : undefined,
     // The package's shared-inbox route (POST /inbox at the origin root) collides with this
     // app's existing inbox-capture feature (#587, a public "visitor sends a message" form —
     // an unrelated concept already serving that exact path). Disabling it means inbound
@@ -2078,8 +2141,23 @@ export async function verifyMastodonConsentToken(
   return crypto.subtle.verify("HMAC", key, signature, mastodonConsentMessage(Number(match[1]), fields));
 }
 
+/**
+ * dwk.io: what an app with these scopes can do, for the approval page. `write` and `follow` are
+ * Mastodon's scopes for changes, whole or in parts such as `write:statuses`.
+ */
+function mastodonAccess(scopes: readonly string[], env: Pick<WorkerEnv, "MASTODON_API_WRITES">): string {
+  const reads = "read this site's fediverse account: its timeline, notifications and posts";
+  return hasMastodonWrites(env) && scopes.some((scope) => /^(?:write|follow)(?::|$)/.test(scope))
+    ? `${reads}. It also wants to <strong>post, reply, follow, block and change the profile</strong> as this account.`
+    : `${reads}. It can't post or change anything.`;
+}
+
 /** The page where the owner approves a Mastodon app (#2687). */
-function mastodonConsentPage(request: MastodonAuthorizationRequest, fields: Record<string, string>): Response {
+function mastodonConsentPage(
+  request: MastodonAuthorizationRequest,
+  fields: Record<string, string>,
+  env: Pick<WorkerEnv, "MASTODON_API_WRITES">,
+): Response {
   const hidden = Object.entries(fields)
     .map(([name, value]) => `<input type="hidden" name="${escapeHTML(name)}" value="${escapeHTML(value)}">`)
     .join("\n");
@@ -2092,12 +2170,12 @@ function mastodonConsentPage(request: MastodonAuthorizationRequest, fields: Reco
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Approve sign-in</title></head><body><main>
 <h1>Approve sign-in</h1>
-<p>An app that calls itself <strong>${escapeHTML(request.clientName)}</strong> wants to read this site's fediverse account: its timeline, notifications and posts. It can't post or change anything.</p>
+<p>An app that calls itself <strong>${escapeHTML(request.clientName)}</strong> wants to ${mastodonAccess(request.scopes, env)}</p>
 <p>${target}</p>
 <p>The app keeps this access until it signs out, or until you sign out every app with the box below.</p>
 <form method="post" action="/oauth/consent">
 ${hidden}
-<p><label><input name="sign_out_others" type="checkbox" value="1"> Sign out every other app that reads this account</label></p>
+<p><label><input name="sign_out_others" type="checkbox" value="1"> Sign out every other app that uses this account</label></p>
 <label>Site owner password <input name="password" type="password" required autocomplete="current-password" maxlength="512"></label>
 <button type="submit">Approve</button>
 </form></main></body></html>`;
@@ -2122,6 +2200,11 @@ ${hidden}
 /** Whether the owner lets Mastodon apps in (#2687). */
 function hasMastodonApi(env: Pick<WorkerEnv, "MASTODON_API">): boolean {
   return env.MASTODON_API?.trim() === "true";
+}
+
+/** dwk.io: whether an app that the owner approved for it can also write. */
+function hasMastodonWrites(env: Pick<WorkerEnv, "MASTODON_API_WRITES">): boolean {
+  return env.MASTODON_API_WRITES?.trim() === "true";
 }
 
 /** Whether an app can sign in: the owner's password, the signing key, and the store for the limit on attempts. */
@@ -2172,7 +2255,8 @@ export async function handleMastodonConsent(request: Request, env: WorkerEnv): P
 
 /**
  * Mastodon's client API (#2687): lets the owner read this actor's timeline, notifications and
- * posts in a Mastodon app such as Ice Cubes. It is read-only; posting stays with Micropub.
+ * posts in a Mastodon app such as Ice Cubes. dwk.io: with `MASTODON_API_WRITES`, an app that the
+ * owner approved for it can also post and change things; without it, the API is read-only.
  *
  * It answers 404 while it is off, unlike the other handlers in this file: other servers and apps
  * try `/api/v1/instance` on any address, and a 503 tells them to come back.
@@ -2191,7 +2275,11 @@ async function handleMastodonApi(request: Request, env: WorkerEnv, ctx: Executio
       return new Response("Too Many Requests", { status: 429 });
     }
   }
-  if (request.body) {
+  // dwk.io: a form with a picture is larger. The package checks the token before it reads one, and
+  // has its own limit for the size.
+  const isPictureForm = hasMastodonWrites(env) && /^multipart\/form-data\b/i.test(request.headers.get("content-type") ?? "")
+    && /^\/api\/v(?:[12]\/media(?:\/|$)|1\/accounts\/update_credentials$)/.test(pathname);
+  if (request.body && !isPictureForm) {
     const body = await readBoundedBody(request);
     if (!body) return new Response("Payload Too Large", { status: 413 });
     request = new Request(request, { body });
@@ -2204,6 +2292,7 @@ async function handleMastodonApi(request: Request, env: WorkerEnv, ctx: Executio
     actor: env.ACTOR,
     mastodonConfig: {
       baseUrl,
+      allowWrites: hasMastodonWrites(env),
       instance: { title: actor.name ?? host, description: `Posts from ${host}` },
       account: {
         // The handle people see, which can differ from the actor's address (#1239).
@@ -2213,17 +2302,117 @@ async function handleMastodonApi(request: Request, env: WorkerEnv, ctx: Executio
         url: `${baseUrl}/`,
         avatar: actor.icon,
         header: actor.image,
+        createdAt: actor.published,
       },
       async approveAuthorization(authorization, httpRequest) {
         const params = new URL(httpRequest.url).searchParams;
         const fields = mastodonGrantFields(authorization, params.get("code_challenge") ?? "");
         const consent = params.get("consent");
         if (consent && (await verifyMastodonConsentToken(consent, fields, signingKey))) return { approved: true };
-        return mastodonConsentPage(authorization, fields);
+        return mastodonConsentPage(authorization, fields, env);
       },
     },
   });
   return mastodonApi(request, env as unknown as ActivityPubEnv & { AUTH_DB: D1Database }, ctx);
+}
+
+/** dwk.io: where another fediverse site sends the owner to follow, reply, like or boost from here. */
+const INTERACTION_PATH = "/authorize_interaction";
+const INTERACTION_COOKIE = "__Host-interaction";
+/** The owner stays signed in on that page for a day. */
+const INTERACTION_SESSION_SECONDS = 24 * 60 * 60;
+
+/** The signed part of the session cookie. It ends when the owner changes the password. */
+function interactionMessage(expiresAt: number, password: string) {
+  return new TextEncoder().encode(JSON.stringify([expiresAt, password]));
+}
+
+async function createInteractionSession(signingKey: string, password: string): Promise<string> {
+  const expiresAt = Math.floor(Date.now() / 1000) + INTERACTION_SESSION_SECONDS;
+  const key = await deriveKey(signingKey, "remote-interaction-session");
+  const signature = await crypto.subtle.sign("HMAC", key, interactionMessage(expiresAt, password));
+  return `${expiresAt}.${base64url(new Uint8Array(signature))}`;
+}
+
+async function hasInteractionSession(request: Request, signingKey: string, password: string): Promise<boolean> {
+  const cookies = (request.headers.get("cookie") ?? "").split(";").map((cookie) => cookie.trim());
+  const value = cookies.find((cookie) => cookie.startsWith(`${INTERACTION_COOKIE}=`))?.slice(INTERACTION_COOKIE.length + 1);
+  const match = /^(\d{1,12})\.([A-Za-z0-9_-]{43})$/.exec(value ?? "");
+  const signature = match && decodeBase64url(match[2]);
+  if (!match || !signature || Number(match[1]) <= Math.floor(Date.now() / 1000)) return false;
+  const key = await deriveKey(signingKey, "remote-interaction-session");
+  return crypto.subtle.verify("HMAC", key, signature, interactionMessage(Number(match[1]), password));
+}
+
+/** The sign-in page before {@link handleRemoteInteraction}. Nothing about the address is fetched yet. */
+function interactionSignInPage(search: string): Response {
+  const body = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Sign in</title></head><body><main>
+<h1>Sign in to go on</h1>
+<p>Another site sent you here to follow an account, or to answer a post, as this site.</p>
+<form method="post" action="${INTERACTION_PATH}/sign-in">
+<input type="hidden" name="query" value="${escapeHTML(search)}">
+<label>Site owner password <input name="password" type="password" required autocomplete="current-password" maxlength="512"></label>
+<button type="submit">Sign in</button>
+</form></main></body></html>`;
+  return new Response(body, {
+    status: 401,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "content-security-policy": "default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "referrer-policy": "no-referrer",
+      "x-content-type-options": "nosniff",
+    },
+  });
+}
+
+/** dwk.io: the owner's answer on {@link interactionSignInPage}. */
+export async function handleInteractionSignIn(request: Request, env: WorkerEnv): Promise<Response> {
+  if (!env.INDIEAUTH_OWNER_PASSWORD || !env.TOKEN_SIGNING_KEY || !env.SOCIAL_KV) {
+    return new Response("Sign-in is not configured", { status: 503 });
+  }
+  if (await isConsentRateLimited(request, env)) return new Response("Too Many Requests", { status: 429 });
+  const form = await readBoundedForm(request);
+  if (!form) return new Response("Invalid sign-in form", { status: 400 });
+  if (!(await secretsMatch(form.get("password") ?? "", env.INDIEAUTH_OWNER_PASSWORD, env.TOKEN_SIGNING_KEY))) {
+    console.warn(JSON.stringify({ event: "remote_interaction.sign_in_rejected", reason: "password_invalid" }));
+    return new Response("Invalid site owner password", { status: 401 });
+  }
+  const back = new URL(INTERACTION_PATH, new URL(request.url).origin);
+  // Only a query, so the form can't send the owner to another page.
+  back.search = new URLSearchParams(form.get("query") ?? "").toString();
+  const session = await createInteractionSession(env.TOKEN_SIGNING_KEY, env.INDIEAUTH_OWNER_PASSWORD);
+  return new Response(null, {
+    status: 303,
+    headers: {
+      location: back.href,
+      "cache-control": "no-store",
+      "set-cookie": `${INTERACTION_COOKIE}=${session}; Path=/; Max-Age=${INTERACTION_SESSION_SECONDS}; HttpOnly; Secure; SameSite=Lax`,
+    },
+  });
+}
+
+/**
+ * dwk.io: `@dwk/activitypub`'s page to follow an account, or to answer a post, from another
+ * fediverse site. The address comes from a stranger, so the package does nothing with it until the
+ * owner is signed in, and it checks a token of its own on each form.
+ */
+async function handleRemoteInteraction(request: Request, env: WorkerEnv): Promise<Response> {
+  const config = activityPubConfig(request, env);
+  const { ACTOR: actor, INDIEAUTH_OWNER_PASSWORD: password, TOKEN_SIGNING_KEY: signingKey } = env;
+  if (!config || !actor || !password || !signingKey) {
+    return new Response("Remote interaction is not configured", { status: 503 });
+  }
+  const interaction = createRemoteInteraction({
+    config: resolveConfig(config),
+    actor,
+    signingKey,
+    authenticateOwner: async (asked) =>
+      (await hasInteractionSession(asked, signingKey, password)) || interactionSignInPage(new URL(asked.url).search),
+  });
+  return interaction(request, env);
 }
 
 /**
@@ -2261,8 +2450,15 @@ function handleWebFinger(
     type: "application/activity+json",
     href: actorHref,
   };
-  const resources: Record<string, { subject?: string; links: (typeof selfLink)[] }> = {
-    [canonicalAcct]: { links: [selfLink] },
+  // dwk.io: the profile page, and the page to follow or answer from another site.
+  const links = [
+    selfLink,
+    { rel: "http://webfinger.net/rel/profile-page", type: "text/html", href: `${baseUrl}/` },
+    ...remoteInteractionLinks(`${baseUrl}${INTERACTION_PATH}`),
+  ];
+  const aliases = [actorHref];
+  const resources: Record<string, { subject?: string; aliases?: string[]; links: typeof links }> = {
+    [canonicalAcct]: { subject: canonicalAcct, aliases, links },
   };
   const aliasLocals = new Set<string>();
   const slug = config.actor.username;
@@ -2270,7 +2466,11 @@ function handleWebFinger(
   const hostDefault = defaultApUsername(host);
   if (hostDefault !== preferredUsername) aliasLocals.add(hostDefault);
   for (const local of aliasLocals) {
-    resources[`acct:${local}@${host}`] = { subject: canonicalAcct, links: [selfLink] };
+    resources[`acct:${local}@${host}`] = { subject: canonicalAcct, aliases, links };
+  }
+  // dwk.io: the site's addresses resolve too, as IndieWeb software asks for them.
+  for (const address of [actorHref, baseUrl, `${baseUrl}/`]) {
+    resources[address] = { subject: canonicalAcct, aliases, links };
   }
   const webfinger = createWebfinger({ resources });
   return webfinger(request, {}, ctx);
@@ -2409,11 +2609,13 @@ export const WEBSUB_TOPIC_PATHS = ["/rss.xml", "/atom.xml", "/feed.json"] as con
  * WebSub hub configuration for a given canonical site origin. Topics are the root feeds on
  * that origin; the hub endpoint itself is `/websub` on the same origin.
  */
-function websubConfig(origin: string): WebSubConfig {
+function websubConfig(origin: string, site?: SiteOptions["websub"]): WebSubConfig {
   return {
     baseUrl: origin,
     hubUrl: `${origin}/websub`,
     allowedTopics: WEBSUB_TOPIC_PATHS.map((path) => `${origin}${path}`),
+    // dwk.io: see `SiteOptions`.
+    ...site,
   };
 }
 
@@ -2518,7 +2720,7 @@ function handleWebSubHub(request: Request, env: WorkerEnv, ctx: ExecutionContext
   if (!env.WEBSUB_QUEUE || !env.WEBSUB_DB || !origin) {
     return Promise.resolve(new Response("WebSub hub is not configured", { status: 503 }));
   }
-  const hub = createWebSub(websubConfig(origin));
+  const hub = createWebSub(websubConfig(origin, env.SITE?.websub));
   const websubEnv: WebSubEnv = {
     WEBSUB_DB: env.WEBSUB_DB,
     WEBSUB_QUEUE: env.WEBSUB_QUEUE,
@@ -2540,7 +2742,7 @@ function handleWebSubQueue(
   if (!env.WEBSUB_QUEUE || !env.WEBSUB_DB || !origin) {
     return Promise.resolve();
   }
-  const consumer = createWebSubQueueConsumer(websubConfig(origin));
+  const consumer = createWebSubQueueConsumer(websubConfig(origin, env.SITE?.websub));
   const websubEnv: WebSubEnv = {
     WEBSUB_DB: env.WEBSUB_DB,
     WEBSUB_QUEUE: env.WEBSUB_QUEUE,
@@ -3027,7 +3229,10 @@ export const ROUTES: readonly WorkerRoute[] = [
     match: "exact",
     methods: ["POST"],
     handler: (request, env, ctx) =>
-      isSharedInboxDelivery(request, env) ? handleActivityPub(request, env, ctx) : handleInbox(request, env),
+      // dwk.io: with no store for messages from visitors, all of `/inbox` is the shared inbox.
+      isSharedInboxDelivery(request, env) || (hasSharedInbox(env) && !env.INBOX_KV)
+        ? handleActivityPub(request, env, ctx)
+        : handleInbox(request, env),
   },
   {
     // Inbound Webmention receiver (V-3.1, #359): POST source+target, validate, enqueue, 202.
@@ -3038,9 +3243,11 @@ export const ROUTES: readonly WorkerRoute[] = [
   },
   {
     // Micropub create/update/delete + q=config/q=source/q=syndicate-to queries (V-3.2, #360).
+    // dwk.io: apps that run in a browser send OPTIONS first, here and to the two others. The
+    // packages answer it.
     path: "/micropub",
     match: "exact",
-    methods: ["GET", "POST"],
+    methods: ["GET", "POST", "OPTIONS"],
     handler: (request, env, ctx) => handleMicropub(request, env, ctx),
   },
   {
@@ -3049,7 +3256,7 @@ export const ROUTES: readonly WorkerRoute[] = [
     // path below, under /media/<key>, not the collection root).
     path: "/media",
     match: "exact",
-    methods: ["POST"],
+    methods: ["POST", "OPTIONS"], // dwk.io: see `/micropub`.
     handler: (request, env, ctx) => handleMicropub(request, env, ctx),
   },
   {
@@ -3108,6 +3315,19 @@ export const ROUTES: readonly WorkerRoute[] = [
     methods: ["POST", "OPTIONS"],
     handler: (request, env, ctx) => handleMastodonApi(request, env, ctx),
   })),
+  // dwk.io: follow an account or answer a post from another fediverse site.
+  {
+    path: INTERACTION_PATH,
+    match: "exact",
+    methods: ["GET", "POST"],
+    handler: (request, env) => handleRemoteInteraction(request, env),
+  },
+  {
+    path: `${INTERACTION_PATH}/sign-in`,
+    match: "exact",
+    methods: ["POST"],
+    handler: (request, env) => handleInteractionSignIn(request, env),
+  },
   {
     // WebSub hub (V-3.3, #361): POST hub.mode=subscribe|unsubscribe|publish, validate, enqueue, 202.
     path: "/websub",
@@ -3119,7 +3339,7 @@ export const ROUTES: readonly WorkerRoute[] = [
     // Microsub reader (V-4.3, #365): action=channels|follow|unfollow|timeline|search|preview.
     path: "/microsub",
     match: "exact",
-    methods: ["GET", "POST"],
+    methods: ["GET", "POST", "OPTIONS"], // dwk.io: see `/micropub`.
     handler: (request, env, ctx) => handleMicrosub(request, env, ctx),
   },
   {

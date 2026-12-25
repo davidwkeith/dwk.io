@@ -4,7 +4,7 @@ DWK decided on December 23, 2026 that dwk.io will use the Worker that
 [Anglesite](https://github.com/Anglesite/Anglesite) configures, and not its own. This page says what
 each part becomes, what must not be lost, and how each step is tested and undone.
 
-It compares `worker/` here with
+The first tables compare the Worker that this repo had until step 2 with
 [the template's Worker](https://github.com/Anglesite/Anglesite/blob/23f2f830b5448bcbe54c5a2e6bb7d6ac2cbb1529/Resources/Template/worker/worker.ts)
 and [the configuration that the app writes](https://github.com/Anglesite/Anglesite/blob/23f2f830b5448bcbe54c5a2e6bb7d6ac2cbb1529/Sources/AnglesiteCore/Cloudflare/WorkerComposition.swift).
 Both use the same versions of the `@dwk` packages that they have in common. So the stored data has the
@@ -42,7 +42,35 @@ The Worker already has secrets with the names `AP_PRIVATE_KEY`, `AP_PUBLIC_KEY` 
 `AP_PUBLISH_TOKEN`. This repo never used them, so they are possibly a different key. Do not use them
 as they are.
 
+## The copy of Anglesite's Worker
+
+Since step 2, `worker/` is a copy of
+[`Resources/Template/worker`](https://github.com/Anglesite/Anglesite/tree/1a974846/Resources/Template/worker)
+at commit `1a974846`, without its tests. `scripts/experiments-paths.ts`, `src/lib/` and `utm-codes.json`
+are the files that it needs. `site-worker/` and `worker.ts` are this site's own code.
+
+`worker/worker.ts` has these changes, each with `dwk.io:` in its comment. **Anglesite needs the same ones
+before step 3**, or the app's publish removes them:
+
+| Change | Why |
+| --- | --- |
+| `SITE`: options for Micropub, the hub and the pod | Posts at `/posts/`, the hub's topics, and requests to the site itself (Cloudflare answers `522` to a Worker that fetches its own Custom Domain) |
+| `MASTODON_API_WRITES` | Posts, follows and profile changes from Mastodon apps. The consent page says what the app can do. Pictures can be larger than the other forms |
+| `editableProfile` | Keeps the profile that was changed in an app |
+| `WEB_PUSH_KEY` | Push notifications to Mastodon apps |
+| `AP_PUBLISHED`, `url` and `discoverable` of the actor | The join date, and the actor's document as it was |
+| `/authorize_interaction`, with a sign-in page | Follow, reply, like and boost from another site's page |
+| Links and addresses in WebFinger | The follow page, and `https://dwk.io/` as an address |
+| `OPTIONS` at `/micropub`, `/media` and `/microsub` | Apps that run in a browser |
+| All of `/inbox` to the actor when `INBOX_KV` is not bound | There is no form for messages from visitors |
+
+To update the copy, compare it with the template at the new commit, keep these changes, and write the new
+commit here.
+
 ## What each endpoint becomes
+
+This was the state on December 23. [Step 2](#step-2-what-changes) says what changed since.
+
 
 | Now | In the template | Result |
 | --- | --- | --- |
@@ -71,11 +99,12 @@ as they are.
 Each step is a different change. Do not start one before the one above it is live and tested.
 
 1. **Anglesite.** Add what "Blocks the move" above names, and let the app take over a Worker that
-   exists: its name, D1 database, bucket and queues.
-2. **The code.** Replace `worker/` here with the template's, and keep `cloudflare.config.ts` and
-   `worker.ts`, which becomes a small entry point for the template's `worker/worker.ts`. Workers
-   Builds continues to publish. Keep all five Durable Object classes in the code and in
-   `exports`, also those that nothing uses.
+   exists: its name, D1 database, bucket and queues. Merged on December 24, and not yet tested on a live
+   site.
+2. **The code.** [What changes](#step-2-what-changes) is below. Replace `worker/` here with the
+   template's, and keep `cloudflare.config.ts` and `worker.ts`, which becomes a small entry point for
+   the template's `worker/worker.ts`. Workers Builds continues to publish. Keep all five Durable Object
+   classes in the code and in `exports`, also those that nothing uses.
 3. **The app publishes.** Turn off Workers Builds, then publish from Anglesite. This must wait for
    [Anglesite's change to `cf`](https://github.com/Anglesite/Anglesite/issues/2081): this Worker uses
    `exports`, and Cloudflare
@@ -84,11 +113,41 @@ Each step is a different change. Do not start one before the one above it is liv
 4. **Clean up.** Delete the classes, secrets, queue and bucket that nothing uses. A deleted class
    [loses its data permanently](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/#delete-a-durable-object-class).
 
+### Step 2: what changes
+
+**Stays the same:** the actor's address, document, keys and followers, posts, webmentions, feeds, the
+tokens of the apps that are signed in now, push notifications, and all addresses under `/api/`, `/oauth/`,
+`/oidc/`, `/micropub`, `/microsub`, `/webmention` and `/websub`.
+
+**Changes:**
+
+- The owner signs in with a password (`INDIEAUTH_OWNER_PASSWORD`), not with Cloudflare Access.
+- IndieAuth moves from `/auth/authorize`, `/auth/token` and `/auth/revocation` to `/authorize`, `/token` and
+  `/revocation`. An app finds the new address at its next sign-in.
+- Mastodon apps show the name of the server as "David W. Keith", with no contact address.
+- `/pod` and `/dav` show one new, empty pod. Only a Solid-OIDC token opens `/pod`, not `OWNER_TOKEN`.
+
+**Stops:** `/storage`, `/webauthn`, `/credentials`, `/xrpc`, `/auth/introspect`, `/.well-known/host-meta`,
+`/admin/init`, `/webmention/send` and `/webmention-qa-source`. Their data stays until step 4.
+
+**Before the merge,** which deploys it:
+
+1. Test Anglesite's Worker on a small site.
+2. Make a strong password in a password manager, and set it as the secret `INDIEAUTH_OWNER_PASSWORD`.
+   `CLAUDE.md` has the command. Without it, no app can sign in, and the Mastodon API and
+   `/authorize_interaction` answer `503`, also for apps that are signed in.
+3. Write down the D1 bookmark and the ID of the live version, as [below](#how-to-undo-a-step).
+
+**After the merge,** do the tests below. When they pass, delete the Cloudflare Access app for `/auth/login`.
+The secrets `OWNER_TOKEN`, `INTROSPECTION_TOKEN`, `ATPROTO_*`, `VC_SIGNING_KEY`, `AP_PRIVATE_KEY`,
+`AP_PUBLIC_KEY` and `AP_PUBLISH_TOKEN` have no use, but keep them until step 4: the version before needs
+some of them.
+
 ## Tests before a step is live
 
 - `test/identity.test.ts` must pass with no change. It checks the actor's address, key address, inboxes,
   handle, join date, WebFinger answer and old account, the followers stored under that address, and the redirect
-  from `www`. It uses only `worker.ts`, so it also runs after `worker/` is replaced.
+  from `www`. It uses only `worker.ts`, so it passed with the old Worker and with the new one.
 - Use `npm run dev:worker` for tests that write. A branch preview has its own Durable Objects, but it
   writes to the **live** D1 database, bucket and queues.
 - Before and after, compare the number of followers at `/users/dwk/followers` and the number of rows

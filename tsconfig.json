@@ -12,10 +12,11 @@
     "src/**/*.astro",
     "astro.config.ts",
     "worker.ts",
-    "worker/**/*.ts",
+    "site-worker/**/*.ts",
     "test/**/*.ts",
     "vitest.config.ts"
   ],
-  // Anglesite puts its own code here when it opens the site, and checks it in its own repo.
-  "exclude": ["src/lib"]
+  // Anglesite puts its own code in src/lib when it opens the site, and checks it in its own repo.
+  // `worker/` needs the Workers runtime's types, so it has a tsconfig.json of its own.
+  "exclude": ["src/lib", "worker"]
 }

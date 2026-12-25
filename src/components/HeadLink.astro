@@ -6,7 +6,7 @@ interface Props {
 import { site } from '../data/site';
 
 const { canonicalUrl } = Astro.props;
-// The home page is a WebSub topic (the hub's allowedTopics in worker/config.ts);
+// The home page is a WebSub topic (the hub's allowedTopics in site-worker/config.ts);
 // other pages aren't, so they don't advertise the hub.
 const isHubTopic = canonicalUrl === new URL('/', site.url).toString();
 ---
