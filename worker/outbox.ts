@@ -3,7 +3,7 @@
 // every post with the version it last sent webmentions for, and
 // - notifies the targets of a new or edited post, an edit's old targets
 //   included, so they can see a link was removed (§3.1.4);
-// - re-notifies everyone a deleted, or now private, post had mentioned, once
+// - re-notifies everyone a deleted, or now hidden, post had mentioned, once
 //   it answers 410/404, so they drop the mention (§3.1.5).
 import type { PostRecord } from "@dwk/micropub";
 import { createD1SentLog, extractLinks, resendForDeletedSource, sendWebmentions, type FetchLike } from "@dwk/webmention";
