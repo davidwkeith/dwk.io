@@ -46,6 +46,7 @@ export interface Env
     AtprotoPdsEnv {
   readonly ASSETS: { fetch(request: Request): Promise<Response> };
   readonly WEBMENTION_RATE_LIMITER: RateLimiter;
+  readonly APP_RATE_LIMITER: RateLimiter;
   /** Always bound here; narrows the pod packages' optional `GC_DB`. */
   readonly GC_DB: NonNullable<SolidPodEnv["GC_DB"]>;
 

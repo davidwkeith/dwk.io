@@ -49,6 +49,16 @@ const QUEUES = {
   microsub: "dwk-microsub",
 } as const;
 
+/** What an app calls to register and to sign in with the Mastodon API. */
+const APP_SIGN_IN_PATHS = new Set(["/api/v1/apps", "/oauth/token", "/oauth/revoke"]);
+
+/** The rate limiter for a public endpoint that costs work or storage for each request. */
+function limiterFor(request: Request, pathname: string, env: Env) {
+  if (pathname === "/webmention") return env.WEBMENTION_RATE_LIMITER;
+  if (request.method === "POST" && APP_SIGN_IN_PATHS.has(pathname)) return env.APP_RATE_LIMITER;
+  return undefined;
+}
+
 type ScheduledController = Parameters<SolidPodGcHandler>[0];
 interface QueueBatch {
   readonly queue: string;
@@ -74,11 +84,12 @@ export default {
     const browserForm = url.pathname === "/webmention" && isFormSubmission(request);
     const readForm = () => request.clone().formData().catch(() => null);
 
-    if (url.pathname === "/webmention") {
-      // Each accepted request makes the queue consumer fetch an arbitrary
-      // source URL, so cap abuse of this public endpoint per sender IP.
+    // Each accepted webmention makes the queue consumer fetch an arbitrary
+    // source URL, and each new app is stored, so cap abuse per sender IP.
+    const limiter = limiterFor(request, url.pathname, env);
+    if (limiter) {
       const key = request.headers.get("cf-connecting-ip") ?? "unknown";
-      const { success } = await env.WEBMENTION_RATE_LIMITER.limit({ key });
+      const { success } = await limiter.limit({ key });
       if (!success) {
         const limited = new Response("Too Many Requests", { status: 429 });
         const form = browserForm ? await readForm() : null;
