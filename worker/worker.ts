@@ -136,6 +136,12 @@ import { EmailMessage } from "cloudflare:email";
  * `site-worker/env.ts` puts it in `env`.
  */
 export interface SiteOptions {
+  indieAuth?: {
+    /** What an app gets of the owner's profile when it signs in with these scopes. */
+    profile?: (scopes: readonly string[]) => { name?: string; photo?: string; email?: string };
+    /** The life of a token that is bound to the app's key (DPoP). */
+    accessTokenLifetimeSeconds?: number;
+  };
   /** With `fediverse` set, the package sends a post to followers, and the fan-out here doesn't. */
   micropub?: Partial<Pick<MicropubConfig, "generatePostUrl" | "syndicateTo" | "fediverse">>;
   websub?: Partial<Pick<WebSubConfig, "allowedTopics" | "fetch">>;
@@ -820,6 +826,10 @@ function solidOidcConfig(request: Request, env: WorkerEnv): SolidOidcConfig | nu
       ]
         .map(([name, value]) => `<input type="hidden" name="${escapeHTML(name)}" value="${escapeHTML(value)}">`)
         .join("\n");
+      // dwk.io: Chrome applies `form-action` to each redirect after the submit, and approval ends
+      // at the app's address, as in `mastodonConsentPage`. An app's own scheme has no origin.
+      const { origin, protocol } = new URL(authorizationRequest.redirectUri);
+      const formAction = `'self' ${origin === "null" ? protocol : origin}`;
       const body = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Approve sign-in</title></head><body><main>
@@ -837,7 +847,7 @@ ${fields}
         headers: {
           "content-type": "text/html; charset=utf-8",
           "cache-control": "no-store",
-          "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+          "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; form-action ${formAction}; base-uri 'none'; frame-ancestors 'none'`,
           "referrer-policy": "no-referrer",
           "x-content-type-options": "nosniff",
         },
@@ -1029,6 +1039,10 @@ function indieAuthHandler(request: Request, env: WorkerEnv) {
   return createIndieAuth({
     baseUrl,
     scopesSupported: INDIEAUTH_SCOPES_SUPPORTED,
+    // dwk.io: see `SiteOptions`.
+    ...(env.SITE?.indieAuth?.accessTokenLifetimeSeconds
+      ? { accessTokenLifetimeSeconds: env.SITE.indieAuth.accessTokenLifetimeSeconds }
+      : {}),
     // The library ties a Bearer token's life to that of every token. An app that sends a proof
     // keeps the short life it always had.
     ...(bearerTokens && !request.headers.has("DPoP")
@@ -1050,7 +1064,7 @@ function indieAuthHandler(request: Request, env: WorkerEnv) {
         return {
           me: `${baseUrl}/`,
           scopes: authorization.scopes,
-          profile: { url: `${baseUrl}/` },
+          profile: { ...env.SITE?.indieAuth?.profile?.(authorization.scopes), url: `${baseUrl}/` },
         };
       }
       return consentPage(authorization, bearerTokens);

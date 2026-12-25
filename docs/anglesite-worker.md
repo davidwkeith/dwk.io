@@ -55,6 +55,8 @@ before step 3**, or the app's publish removes them:
 | Change | Why |
 | --- | --- |
 | `SITE`: options for Micropub, the hub and the pod | Posts at `/posts/`, the hub's topics, and requests to the site itself (Cloudflare answers `522` to a Worker that fetches its own Custom Domain) |
+| `SITE.indieAuth` | An app gets the owner's name and photo at sign-in, and a token that is bound to its key lives 30 days, not one hour |
+| The Solid-OIDC sign-in page lets its form go on to the app | Chrome blocks the redirect if not. This is a fault in Anglesite |
 | `MASTODON_API_WRITES` | Posts, follows and profile changes from Mastodon apps. The consent page says what the app can do. Pictures can be larger than the other forms |
 | `editableProfile` | Keeps the profile that was changed in an app |
 | `WEB_PUSH_KEY` | Push notifications to Mastodon apps |
@@ -138,7 +140,9 @@ tokens of the apps that are signed in now, push notifications, and all addresses
    `/authorize_interaction` answer `503`, also for apps that are signed in.
 3. Write down the D1 bookmark and the ID of the live version, as [below](#how-to-undo-a-step).
 
-**After the merge,** do the tests below. When they pass, delete the Cloudflare Access app for `/auth/login`.
+**After the merge,** first sign in at `/authorize_interaction`: this deploy makes the KV namespace that counts
+the attempts, and a Preview does not test that. Without it, each sign-in and the Mastodon API answer `503`.
+Then do the tests below. When they pass, delete the Cloudflare Access app for `/auth/login`.
 The secrets `OWNER_TOKEN`, `INTROSPECTION_TOKEN`, `ATPROTO_*`, `VC_SIGNING_KEY`, `AP_PRIVATE_KEY`,
 `AP_PUBLIC_KEY` and `AP_PUBLISH_TOKEN` have no use, but keep them until step 4: the version before needs
 some of them.

@@ -4,6 +4,7 @@
 import { consoleLogger } from "@dwk/log";
 import { FEDIVERSE_TARGET_UID, type MicropubConfig } from "@dwk/micropub";
 import type { WebSubConfig } from "@dwk/websub";
+import { schema } from "../src/data/schema";
 import { homeUrl, site } from "../src/data/site";
 import type { Env } from "./env";
 import { generatePostUrl } from "./posts";
@@ -26,6 +27,16 @@ export const me = homeUrl;
 /** The owner's WebID (owner of the Solid pod); served from `/profile/card`. */
 export const ownerWebId = `${site.url}/profile/card#me`;
 export const actorIri = `${site.url}/users/${USERNAME}`;
+
+/** What an app gets at an IndieAuth sign-in: also a photo to show, and 30 days, as clients such as Quill never refresh. */
+export const indieAuth = {
+  profile: (scopes: readonly string[]) => ({
+    name: schema.author.name,
+    photo: schema.author.image,
+    ...(scopes.includes("email") ? { email: site.social.email.replace(/^mailto:/, "") } : {}),
+  }),
+  accessTokenLifetimeSeconds: 30 * 24 * 60 * 60,
+};
 
 /**
  * A post gets its address here, under `/posts/`, and goes to the fediverse only when

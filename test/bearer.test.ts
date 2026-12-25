@@ -6,6 +6,8 @@ import { createIndieAuthStore, signAccessToken } from "@dwk/indieauth";
 import { createMicropubStore } from "@dwk/micropub";
 import { env, SELF } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
+import { schema } from "../src/data/schema";
+import { site } from "../src/data/site";
 import * as config from "../site-worker/config";
 import { submitPassword } from "./actor";
 import { resetD1 } from "./reset";
@@ -54,7 +56,7 @@ describe("Bearer tokens", () => {
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
     const client = { client_id: "https://quill.p3k.io/", redirect_uri: "https://quill.p3k.io/auth/callback" };
     const query = new URLSearchParams({
-      ...client, response_type: "code", state: "s", scope: "create media", code_challenge_method: "S256",
+      ...client, response_type: "code", state: "s", scope: "profile email create media", code_challenge_method: "S256",
       code_challenge: btoa(String.fromCharCode(...digest)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, ""),
     });
     const ask = () => SELF.fetch(`https://dwk.io/authorize?${query}`, { redirect: "manual" });
@@ -69,7 +71,10 @@ describe("Bearer tokens", () => {
       body: new URLSearchParams({ ...client, grant_type: "authorization_code", code, code_verifier: verifier }),
     });
     expect(res.status, await res.clone().text()).toBe(200);
-    const token = (await res.json()) as { access_token: string; me: string };
+    const token = (await res.json()) as { access_token: string; me: string; profile: unknown };
+    // Quill shows these.
+    expect(token.profile).toEqual({ url: "https://dwk.io/", name: schema.author.name, photo: schema.author.image, email: site.social.email.replace("mailto:", "") });
+    expect(config.indieAuth.profile(["profile"])).not.toHaveProperty("email");
     expect(token).toMatchObject({ me: "https://dwk.io/", token_type: "Bearer", scope: "create media", expires_in: 30 * 24 * 60 * 60 });
     expect((await post(`Bearer ${token.access_token}`)).status).toBe(201);
   });

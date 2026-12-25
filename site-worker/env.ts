@@ -64,6 +64,7 @@ export interface AnglesiteEnv extends Env {
   readonly MASTODON_API_WRITES: "true";
   /** `SiteOptions` in `worker/worker.ts`. */
   readonly SITE: {
+    readonly indieAuth: typeof config.indieAuth;
     readonly micropub: Pick<MicropubConfig, "generatePostUrl" | "syndicateTo" | "fediverse">;
     readonly websub: Pick<WebSubConfig, "allowedTopics" | "fetch">;
     readonly solidPod: { readonly fetch: typeof fetch };
@@ -100,6 +101,7 @@ export function anglesiteEnv(env: Env): AnglesiteEnv {
     MASTODON_API: "true",
     MASTODON_API_WRITES: "true",
     SITE: {
+      indieAuth: config.indieAuth,
       micropub: config.micropub(env),
       websub: { ...config.websubTopics, fetch: siteFetch(env) },
       solidPod: { fetch: siteFetch(env) },

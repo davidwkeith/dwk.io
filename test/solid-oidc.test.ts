@@ -114,6 +114,8 @@ describe("Solid-OIDC provider", () => {
     expect(res.status).toBe(200);
     // A navigation, not a cross-origin fetch: no CORS on the authorize endpoint.
     expect(res.headers.get("access-control-allow-origin")).toBeNull();
+    // Chrome blocks the redirect to the app at the end of the sign-in if the form's page doesn't allow it.
+    expect(res.headers.get("content-security-policy")).toContain("form-action 'self' https://app.example;");
     // The sign-in page shows the canonical redirect.
     expect(await res.clone().text()).toContain(`<strong>${new URL(redirectUri).href}</strong>`);
     const approved = await submitPassword(env, res);
