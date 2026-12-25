@@ -159,7 +159,7 @@ function photosHtml(props: Props) {
 /**
  * The part of a post that links out on its author's behalf: the response
  * context and the content. Its links are the post's Webmention targets
- * (worker/outbox.ts); syndication copies and photos are left out.
+ * (site-worker/outbox.ts); syndication copies and photos are left out.
  */
 export function outboundHtml(record: PostRecord) {
   return contextHtml(record.properties) + contentOf(record.properties).html;
@@ -304,7 +304,7 @@ export async function servePosts(request: Request, env: Env): Promise<Response> 
       jsonLd: { "@context": "https://schema.org", "@type": "Blog", name: `${site.title}: Posts`, url: pageUrl, author: schema.author },
       isEntry: false,
     });
-    // The h-feed is a WebSub topic (worker/config.ts), so it names its hub.
+    // The h-feed is a WebSub topic (site-worker/config.ts), so it names its hub.
     const res = new Response(page.body, page);
     res.headers.set("link", `<${site.hub}>; rel="hub", <${pageUrl}>; rel="self"`);
     return res;

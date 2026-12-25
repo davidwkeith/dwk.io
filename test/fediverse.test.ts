@@ -1,17 +1,21 @@
 // The owner's fediverse identity: `@dwk@dwk.io` is the self-hosted actor, set
 // up as the target of a Mastodon `Move` from the old instance account.
 import { env as testEnv, SELF } from "cloudflare:test";
-import { describe, expect, it } from "vitest";
-import { buildActorDocument, createActivityPub, createActivitypubMastodonApi, deriveIris, resolveConfig } from "@dwk/activitypub";
-import { activitypub, mastodonApi } from "../worker/config";
-import type { Env } from "../worker/env";
-import { withObjects } from "../worker/objects";
+import { describe, expect, it, vi } from "vitest";
+import { activityPubConfig } from "#anglesite-worker";
+import { buildActorDocument, deriveIris } from "@dwk/activitypub";
+import { anglesiteEnv, type Env } from "../site-worker/env";
+import { siteFetch } from "../site-worker/route";
 
 const actor = "https://dwk.io/users/dwk";
+const withKeys = (secrets: Partial<Env> = {}): Env => ({
+  ...testEnv, ACTIVITYPUB_PUBLIC_KEY_PEM: "test-pem", ACTIVITYPUB_PRIVATE_KEY_PEM: "test-pem", ...secrets,
+});
+const activitypub = (env: Env) => activityPubConfig(new Request(actor), anglesiteEnv(env))!;
 
 describe("webfinger", () => {
   it.each(["acct:dwk@dwk.io", actor, "https://dwk.io", "https://dwk.io/"])("resolves %s to the self-hosted actor", async (resource) => {
-    const res = await SELF.fetch(`https://dwk.io/.well-known/webfinger?resource=${encodeURIComponent(resource)}`);
+    const res = await siteFetch(withKeys())(`https://dwk.io/.well-known/webfinger?resource=${encodeURIComponent(resource)}`);
     expect(res.status).toBe(200);
     const jrd = (await res.json()) as { subject: string; links: { rel: string; href?: string }[] };
     expect(jrd.subject).toBe("acct:dwk@dwk.io");
@@ -21,13 +25,13 @@ describe("webfinger", () => {
 
 describe("actor", () => {
   it("names the Mastodon account it migrates from in alsoKnownAs", () => {
-    const config = activitypub({ ACTIVITYPUB_PUBLIC_KEY_PEM: "test-pem" } as Env);
+    const config = activitypub(withKeys());
     expect(config.actor.username).toBe("dwk");
     expect(config.actor.alsoKnownAs).toEqual(["https://xn--4t8h.dwk.io/users/dwk"]);
   });
 
   it("carries a header image that the site serves to other origins", async () => {
-    const config = activitypub({ ACTIVITYPUB_PUBLIC_KEY_PEM: "test-pem" } as Env);
+    const config = activitypub(withKeys());
     const doc = buildActorDocument(deriveIris(config.baseUrl, "dwk"), config.actor, "test-pem");
     const url = "https://dwk.io/img/fediverse-header.webp";
     expect(doc.image).toEqual({ type: "Image", url });
@@ -38,7 +42,7 @@ describe("actor", () => {
   });
 
   it("lists the old account's profile fields as rel=me links, and the site links back to the actor's url", async () => {
-    const config = activitypub({ ACTIVITYPUB_PUBLIC_KEY_PEM: "test-pem" } as Env);
+    const config = activitypub(withKeys());
     const doc = buildActorDocument(deriveIris(config.baseUrl, "dwk"), config.actor, "test-pem");
     const invisible = (text: string) => `<span class="invisible">${text}</span>`;
     // The text content is the whole href: Mastodon verifies no field where they differ.
@@ -74,20 +78,20 @@ describe("integrity proofs (FEP-8b32)", () => {
     return { pem, jwk: JSON.stringify(await crypto.subtle.exportKey("jwk", ed.privateKey)) };
   }
   const actorDoc = async (env: Env) => {
-    const res = await createActivityPub(activitypub(env))(new Request(actor, { headers: { accept: "application/activity+json" } }), env, {} as never);
+    const res = await siteFetch(env)(actor, { headers: { accept: "application/activity+json" } });
     return (await res.json()) as { assertionMethod?: unknown };
   };
 
   it("publishes the actor's Ed25519 Multikey when ACTIVITYPUB_INTEGRITY_KEY is set", async () => {
     const { pem, jwk } = await keys();
-    const env = { ...withObjects(testEnv), ACTIVITYPUB_PUBLIC_KEY_PEM: pem, ACTIVITYPUB_INTEGRITY_KEY: jwk } as Env;
+    const env = withKeys({ ACTIVITYPUB_PUBLIC_KEY_PEM: pem, ACTIVITYPUB_INTEGRITY_KEY: jwk });
     expect(activitypub(env).integrityKey).toMatchObject({ kty: "OKP", crv: "Ed25519" });
     expect(JSON.stringify((await actorDoc(env)).assertionMethod)).toContain(`${actor}#ed25519-key`);
   });
 
   it("leaves deliveries with only the HTTP signature when it isn't", async () => {
     const { pem } = await keys();
-    const env = { ...withObjects(testEnv), ACTIVITYPUB_PUBLIC_KEY_PEM: pem } as Env;
+    const env = withKeys({ ACTIVITYPUB_PUBLIC_KEY_PEM: pem });
     expect(activitypub(env).integrityKey).toBeUndefined();
     expect((await actorDoc(env)).assertionMethod).toBeUndefined();
   });
@@ -95,16 +99,13 @@ describe("integrity proofs (FEP-8b32)", () => {
 
 describe("push notifications to Mastodon apps", () => {
   const answers = async (secrets: Partial<Env>) => {
-    const env = { ...withObjects(testEnv), ACTIVITYPUB_PUBLIC_KEY_PEM: "test-pem", ...secrets } as Env;
-    const config = activitypub(env);
-    const api = createActivitypubMastodonApi({ config: resolveConfig(config), actor: env.ACTOR, mastodonConfig: mastodonApi(env) });
-    const send = (path: string) => api(new Request(`https://dwk.io${path}`), env, {} as never);
+    const send = (path: string) => siteFetch(withKeys(secrets))(`https://dwk.io${path}`);
     const instance = (await (await send("/api/v2/instance")).json()) as { configuration: { vapid?: { public_key: string } } };
     return {
       key: instance.configuration.vapid?.public_key,
       subscription: (await send("/api/v1/push/subscription")).status,
       // The actor sends the messages, and refuses to start without its bindings.
-      actor: (await createActivityPub(config)(new Request(actor, { headers: { accept: "application/activity+json" } }), env, {} as never)).status,
+      actor: (await siteFetch(withKeys(secrets))(actor, { headers: { accept: "application/activity+json" } })).status,
     };
   };
 
@@ -119,5 +120,11 @@ describe("push notifications to Mastodon apps", () => {
 
   it("are off when it isn't", async () => {
     expect(await answers({})).toEqual({ key: undefined, subscription: 404, actor: 200 });
+  });
+
+  it("don't stop the actor when the key is malformed", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await answers({ WEB_PUSH_KEY: "not a key" })).toEqual({ key: undefined, subscription: 404, actor: 200 });
+    vi.restoreAllMocks();
   });
 });

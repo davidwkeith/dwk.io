@@ -3,7 +3,7 @@
 import { env as testEnv } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../worker";
-import type { Ctx, Env } from "../worker/env";
+import type { Ctx, Env } from "../site-worker/env";
 
 const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as Ctx;
 const limiter = (success: boolean) => ({ limit: vi.fn(async (_options: { key: string }) => ({ success })) });

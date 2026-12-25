@@ -1,9 +1,9 @@
 // The "send a Webmention" form on project pages and posts, and the avatars of
-// received mentions' authors (worker/webmentions.ts).
+// received mentions' authors (site-worker/webmentions.ts).
 import { createD1Inbox } from "@dwk/webmention";
 import { env, SELF } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { formResult, serveAvatar } from "../worker/webmentions";
+import { formResult, serveAvatar } from "../site-worker/webmentions";
 import { resetD1 } from "./reset";
 
 const TARGET = "https://dwk.io/anglesite/";
