@@ -69,14 +69,18 @@ async function syndicatedPost() {
   return { apEnv, permalink, note: note!, stub };
 }
 
-/** Likes of `note` written into the actor's inbox, as its inbox handler stores them. */
+/**
+ * Likes of `note` written into the actor's inbox, as its inbox handler stores them.
+ * Each comes from an account of its own: an account counts one time for each post.
+ */
 async function like(stub: Parameters<typeof runInDurableObject>[0], note: string, ids: readonly string[]) {
   await runInDurableObject(stub, (_i, state) => {
     for (const id of ids) {
+      const actor = `https://other.example/users/${encodeURIComponent(id)}`;
       state.storage.sql.exec(
         `INSERT INTO inbox (id, json, received_at, type, target) VALUES (?, ?, ?, ?, ?)`,
         id,
-        JSON.stringify({ id, type: "Like", actor: BOB, object: note }),
+        JSON.stringify({ id, type: "Like", actor, object: note }),
         Date.now(),
         "Like",
         note,
@@ -190,7 +194,7 @@ it("never shows a reply that is not for the public", async () => {
 
 it("files only http(s) sources, a bounded number per run, and writes nothing when unchanged", async () => {
   const { apEnv, permalink, note, stub } = await syndicatedPost();
-  // A peer's id that isn't a web URL is never put on the page.
+  // A peer's id that isn't a web URL is never put on the page: the like links to its account.
   await like(stub, note, ["urn:uuid:not-a-page"]);
   const ids = Array.from({ length: MAX_CHANGES_PER_RUN + 2 }, (_, n) => `https://other.example/likes/${n}`);
   await like(stub, note, ids);
@@ -199,8 +203,8 @@ it("files only http(s) sources, a bounded number per run, and writes nothing whe
   expect(await (await siteFetch(apEnv)(permalink)).text()).toContain(`Likes (${MAX_CHANGES_PER_RUN})`);
   await backfeedFediverse(apEnv);
   const html = await (await siteFetch(apEnv)(permalink)).text();
-  expect(html).toContain(`Likes (${ids.length})`);
-  expect(html).not.toContain("urn:uuid");
+  expect(html).toContain(`Likes (${ids.length + 1})`);
+  expect(html).not.toContain('href="urn:');
 
   const prepare = vi.spyOn(apEnv.WEBMENTION_INBOX!, "prepare");
   await backfeedFediverse(apEnv);
