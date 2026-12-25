@@ -13,14 +13,14 @@ export const site = {
     alt: "Memoji of DWK's head",
   },
   defaultOgImage: "/img/memoji.png",
-  // WebSub hub; the home page, the feeds, and /posts/ are its topics (site-worker/config.ts).
+  // WebSub hub; the home page, the feeds, and /posts/ are its topics (worker/config.ts).
   hub: "https://dwk.io/websub",
   headLinks: [
-    // Served by @dwk/indieauth in Anglesite's Worker (worker/).
+    // Served by @dwk/indieauth in worker.ts.
     { rel: "indieauth-metadata", href: "https://dwk.io/.well-known/oauth-authorization-server" },
-    { rel: "authorization_endpoint", href: "https://dwk.io/authorize" },
-    { rel: "token_endpoint", href: "https://dwk.io/token" },
-    // Served by the other @dwk packages there.
+    { rel: "authorization_endpoint", href: "https://dwk.io/auth/authorize" },
+    { rel: "token_endpoint", href: "https://dwk.io/auth/token" },
+    // Served by the @dwk packages composed in worker.ts.
     { rel: "webmention", href: "https://dwk.io/webmention" },
     { rel: "micropub", href: "https://dwk.io/micropub" },
     { rel: "microsub", href: "https://dwk.io/microsub" },
@@ -50,12 +50,12 @@ export const site = {
       "https://keys.openpgp.org/vks/v1/by-fingerprint/DFE7AF6BB47A3B7580F50C1D2D75DC350399F54C",
       "https://keybase.io/dwkeith/pgp_keys.asc?fingerprint=dfe7af6bb47a3b7580f50c1d2d75dc350399f54c",
     ],
-    // The self-hosted ActivityPub actor (site-worker/env.ts), `@dwk@dwk.io`.
+    // The self-hosted ActivityPub actor (worker/config.ts), `@dwk@dwk.io`.
     fediverse: {
       handle: "dwk",
       // The name, bio, links and header here, and the avatar (`schema.author.image`), are the
       // starting values: one that is changed in a Mastodon app is stored with the actor, and
-      // wins (`editableProfile`, worker/worker.ts).
+      // wins (`editableProfile`, worker/config.ts).
       bio: "<p>Former engineer at Apple, Nest, Google, and Tara AI. Now supporting AP CS education, non-profits, leftist political candidates, and open source.</p><p>AI is a tool exploited by capitalists. Don’t hate the tool; hate the system.</p>",
       // Banner on the Mastodon profile, 1500×500.
       header: "https://dwk.io/img/fediverse-header.webp",

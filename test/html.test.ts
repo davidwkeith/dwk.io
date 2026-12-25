@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escapeHtml, httpUrl, timeTag } from "../site-worker/html";
+import { escapeHtml, httpUrl, timeTag } from "../worker/html";
 
 describe("escapeHtml", () => {
   it("escapes markup and both quote styles", () => {

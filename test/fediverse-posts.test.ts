@@ -2,16 +2,17 @@
 // that Mastodon apps give for it. Other servers keep getting the AS2 document there.
 import { env as testEnv } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { noteView } from "../site-worker/fediverse-posts";
-import type { Env } from "../site-worker/env";
-import { siteFetch } from "../site-worker/route";
+import { noteView } from "../worker/fediverse-posts";
+import type { Env } from "../worker/env";
+import { siteFetch } from "../worker/mounts";
+import { withObjects } from "../worker/objects";
 
 const BROWSER = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
 const AS2 = "application/activity+json";
 const PUBLIC = "https://www.w3.org/ns/activitystreams#Public";
 const TOKEN = "test-publish-token";
 
-const env: Env = { ...testEnv, ACTIVITYPUB_PUBLISH_TOKEN: TOKEN, ACTIVITYPUB_PUBLIC_KEY_PEM: "test-pem", ACTIVITYPUB_PRIVATE_KEY_PEM: "test-pem" };
+const env = { ...withObjects(testEnv), ACTIVITYPUB_PUBLISH_TOKEN: TOKEN, ACTIVITYPUB_PUBLIC_KEY_PEM: "test-pem" } as Env;
 
 const send = (path: string, body: unknown) =>
   siteFetch(env)(`https://dwk.io/users/dwk/${path}`, {

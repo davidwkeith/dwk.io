@@ -1,7 +1,7 @@
 import { createMicropubStore, type PostRecord } from "@dwk/micropub";
 import { env, SELF } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
-import { MAX_TARGETS_PER_RUN, sendPostWebmentions, targetsOf } from "../site-worker/outbox";
+import { MAX_TARGETS_PER_RUN, sendPostWebmentions, targetsOf } from "../worker/outbox";
 import { resetD1 } from "./reset";
 
 const NOW = 1_760_000_000;

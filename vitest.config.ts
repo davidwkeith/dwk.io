@@ -18,8 +18,8 @@ export default defineConfig({
   plugins: [
     cloudflareTest({
       config: true,
-      // Test-only signing keys, and the owner's password, so that what
-      // needs them (IndieAuth, Micropub, Microsub, Solid-OIDC) serves instead of answering 503.
+      // Test-only signing keys, so the token-guarded mounts (IndieAuth,
+      // Micropub, Microsub, Solid-OIDC) serve instead of answering 503 not_configured.
       miniflare: {
         // cloudflare.config.ts has no assets directory (wrangler.config.ts does),
         // and without one the plugin drops the ASSETS binding.
@@ -27,7 +27,7 @@ export default defineConfig({
         bindings: {
           ...localDevVars,
           TOKEN_SIGNING_KEY: "test-signing-key",
-          INDIEAUTH_OWNER_PASSWORD: "test-owner-password",
+          INTROSPECTION_TOKEN: "test-introspection-token",
           OIDC_SIGNING_KEY: JSON.stringify({
             kty: "EC",
             crv: "P-256",
