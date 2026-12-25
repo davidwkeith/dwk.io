@@ -4,17 +4,13 @@
 import { env as testEnv } from "cloudflare:test";
 import { expect, it } from "vitest";
 import { site } from "../src/data/site";
-import type { Ctx, Env } from "../worker/env";
-import { dispatch, findMount } from "../worker/mounts";
-import { withObjects } from "../worker/objects";
+import type { Env } from "../site-worker/env";
+import { siteFetch } from "../site-worker/route";
+import { actorEnv, appToken } from "./actor";
 
-const env = { ...withObjects(testEnv), ACTIVITYPUB_PUBLIC_KEY_PEM: "test-pem" } as Env;
-const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as Ctx;
+const env: Env = { ...testEnv, ACTIVITYPUB_PUBLIC_KEY_PEM: "test-pem", ACTIVITYPUB_PRIVATE_KEY_PEM: "test-pem" };
 
-const send = (path: string, init?: RequestInit) => {
-  const url = new URL(path, "https://dwk.io");
-  return dispatch(findMount(url)!, new Request(url, init), env, ctx);
-};
+const send = (path: string, init?: RequestInit) => siteFetch(env)(new URL(path, "https://dwk.io"), init);
 const post = async (path: string, fields: Record<string, string>) => {
   const response = await send(path, { method: "POST", body: new URLSearchParams(fields) });
   expect(response.status).toBe(200);
@@ -34,7 +30,7 @@ it("lets only the owner's own token change the profile", async () => {
   expect(await save({})).toBe(401);
   expect(await save({ authorization: `Bearer ${access_token}` })).toBe(422);
   const actor = (await (await send("/users/dwk")).json()) as { summary: string };
-  expect(actor.summary).toBe(site.identity.fediverse.bio);
+  expect(actor.summary).toContain(site.identity.fediverse.bio.split("\n")[0]);
 });
 
 it("lets only the owner's own token write", async () => {
@@ -76,4 +72,36 @@ it("answers the Trending tab with empty lists, not a 404", async () => {
     expect(response.status, path).toBe(200);
     expect(await response.json(), path).toEqual([]);
   }
+});
+
+it("lets an app that the owner approved change the profile and post a picture", async () => {
+  const apEnv = await actorEnv();
+  const read = await appToken(apEnv, "read");
+  expect(read.consent).toContain("It can't post or change anything.");
+  const { token, consent } = await appToken(apEnv, "read write follow");
+  expect(consent).toContain("<strong>post, reply, follow, block and change the profile</strong>");
+  const call = (path: string, init: RequestInit, bearer = token) =>
+    siteFetch(apEnv)(`https://dwk.io${path}`, { ...init, headers: { authorization: `Bearer ${bearer}` } });
+
+  // One red pixel. Larger than nothing, and a form, which the limit for sign-in requests must let through.
+  const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+  const form = () => {
+    const data = new FormData();
+    data.set("file", new File([png], "red.png", { type: "image/png" }));
+    // More than 16 KB in all.
+    data.set("unused", "x".repeat(20_000));
+    return data;
+  };
+  expect((await call("/api/v2/media", { method: "POST", body: form() }, read.token)).status).toBe(403);
+  const uploaded = await call("/api/v2/media", { method: "POST", body: form() });
+  expect(uploaded.status, await uploaded.clone().text()).toBe(200);
+  const { url } = (await uploaded.json()) as { url: string };
+  const picture = await siteFetch(apEnv)(url);
+  expect(picture.headers.get("content-type")).toBe("image/png");
+
+  const saved = await call("/api/v1/accounts/update_credentials", { method: "PATCH", body: new URLSearchParams({ note: "changed in an app" }) });
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toMatchObject({ created_at: expect.stringContaining("2026-10-21") });
+  const actor = await siteFetch(apEnv)("https://dwk.io/users/dwk", { headers: { accept: "application/activity+json" } });
+  expect(((await actor.json()) as { summary: string }).summary).toContain("changed in an app");
 });

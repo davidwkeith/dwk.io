@@ -1,12 +1,15 @@
 // Micropub and Microsub clients that can't do DPoP: the IndieAuth server issues
-// them unbound Bearer tokens (worker/config.ts `bearerTokens`), and the
-// resource servers accept those (`acceptBearerTokens`). The token endpoint
+// them unbound Bearer tokens (`INDIEAUTH_BEARER_TOKENS_SINCE` in
+// site-worker/env.ts), and the resource servers accept those. The token endpoint
 // itself is @dwk/indieauth's and tested there; this is the composition.
 import { createIndieAuthStore, signAccessToken } from "@dwk/indieauth";
 import { createMicropubStore } from "@dwk/micropub";
 import { env, SELF } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
-import * as config from "../worker/config";
+import { schema } from "../src/data/schema";
+import { site } from "../src/data/site";
+import * as config from "../site-worker/config";
+import { submitPassword } from "./actor";
 import { resetD1 } from "./reset";
 
 const MICROPUB = "https://dwk.io/micropub";
@@ -48,13 +51,40 @@ beforeEach(async () => {
 });
 
 describe("Bearer tokens", () => {
-  it("are issued for Micropub and Microsub scopes only, for 30 days", () => {
-    const { bearerTokens } = config.indieauth(env);
-    expect(bearerTokens?.lifetimeSeconds).toBe(30 * 24 * 60 * 60);
-    expect(config.indieauth(env).accessTokenLifetimeSeconds).toBe(30 * 24 * 60 * 60);
-    expect(bearerTokens?.scopes).toEqual(["create", "update", "delete", "media", "read", "follow", "mute", "block", "channels"]);
-    expect(config.micropub(env).acceptBearerTokens).toBe(true);
-    expect(config.microsub.acceptBearerTokens).toBe(true);
+  it("are issued for an app without DPoP, for 30 days, when the owner enters the password", async () => {
+    const verifier = "a-pkce-code-verifier-of-at-least-43-characters";
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+    const client = { client_id: "https://quill.p3k.io/", redirect_uri: "https://quill.p3k.io/auth/callback" };
+    const query = new URLSearchParams({
+      ...client, response_type: "code", state: "s", scope: "profile email create media", code_challenge_method: "S256",
+      code_challenge: btoa(String.fromCharCode(...digest)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, ""),
+    });
+    const ask = () => SELF.fetch(`https://dwk.io/authorize?${query}`, { redirect: "manual" });
+    expect((await submitPassword(env, await ask(), "wrong")).status).toBe(401);
+    const approved = await submitPassword(env, await ask());
+    expect(approved.status).toBe(303);
+    const back = await SELF.fetch(approved.headers.get("location")!, { redirect: "manual" });
+    const code = new URL(back.headers.get("location")!).searchParams.get("code")!;
+    const res = await SELF.fetch("https://dwk.io/token", {
+      method: "POST",
+      headers: { accept: "application/json" },
+      body: new URLSearchParams({ ...client, grant_type: "authorization_code", code, code_verifier: verifier }),
+    });
+    expect(res.status, await res.clone().text()).toBe(200);
+    const token = (await res.json()) as { access_token: string; me: string; profile: unknown };
+    // Quill shows these.
+    expect(token.profile).toEqual({ url: "https://dwk.io/", name: schema.author.name, photo: schema.author.image, email: site.social.email.replace("mailto:", "") });
+    expect(config.indieAuth.profile(["profile"])).not.toHaveProperty("email");
+    expect(token).toMatchObject({ me: "https://dwk.io/", token_type: "Bearer", scope: "create media", expires_in: 30 * 24 * 60 * 60 });
+    expect((await post(`Bearer ${token.access_token}`)).status).toBe(201);
+  });
+
+  it("are issued where the site says", async () => {
+    const metadata = (await (await SELF.fetch("https://dwk.io/.well-known/oauth-authorization-server")).json()) as Record<string, string>;
+    const home = await (await SELF.fetch("https://dwk.io/")).text();
+    for (const rel of ["authorization_endpoint", "token_endpoint"]) {
+      expect(home).toMatch(new RegExp(`<link rel="${rel}" href="${metadata[rel]}"`));
+    }
   });
 
   it("let a client post through Micropub, and the post shows on the site", async () => {
