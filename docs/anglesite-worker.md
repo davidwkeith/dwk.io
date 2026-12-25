@@ -45,8 +45,8 @@ as they are.
 ## The copy of Anglesite's Worker
 
 Since step 2, `worker/` is a copy of
-[`Resources/Template/worker`](https://github.com/Anglesite/Anglesite/tree/ce60953c/Resources/Template/worker)
-at commit `ce60953c`, without its tests. `scripts/experiments-paths.ts`, `src/lib/` and `utm-codes.json`
+[`Resources/Template/worker`](https://github.com/Anglesite/Anglesite/tree/21cd3816/Resources/Template/worker)
+at commit `21cd3816`, without its tests. `scripts/experiments-paths.ts`, `src/lib/` and `utm-codes.json`
 are the files that it needs. `site-worker/` and `worker.ts` are this site's own code.
 
 `worker/worker.ts` has these changes, each with `dwk.io:` in its comment. **Anglesite needs the same ones
