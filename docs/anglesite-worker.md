@@ -45,8 +45,8 @@ as they are.
 ## The copy of Anglesite's Worker
 
 Since step 2, `worker/` is a copy of
-[`Resources/Template/worker`](https://github.com/Anglesite/Anglesite/tree/1a974846/Resources/Template/worker)
-at commit `1a974846`, without its tests. `scripts/experiments-paths.ts`, `src/lib/` and `utm-codes.json`
+[`Resources/Template/worker`](https://github.com/Anglesite/Anglesite/tree/56d3b27f/Resources/Template/worker)
+at commit `56d3b27f`, without its tests. `scripts/experiments-paths.ts`, `src/lib/` and `utm-codes.json`
 are the files that it needs. `site-worker/` and `worker.ts` are this site's own code.
 
 `worker/worker.ts` has these changes, each with `dwk.io:` in its comment. **Anglesite needs the same ones
@@ -57,14 +57,17 @@ before step 3**, or the app's publish removes them:
 | `SITE`: options for Micropub, the hub and the pod | Posts at `/posts/`, the hub's topics, and requests to the site itself (Cloudflare answers `522` to a Worker that fetches its own Custom Domain) |
 | `SITE.indieAuth` | An app gets the owner's name and photo at sign-in, and a token that is bound to its key lives 30 days, not one hour |
 | The Solid-OIDC sign-in page lets its form go on to the app | Chrome blocks the redirect if not. This is a fault in Anglesite |
-| `MASTODON_API_WRITES` | Posts, follows and profile changes from Mastodon apps. The consent page says what the app can do. Pictures can be larger than the other forms |
-| `editableProfile` | Keeps the profile that was changed in an app |
-| `WEB_PUSH_KEY` | Push notifications to Mastodon apps |
-| `AP_PUBLISHED`, `url` and `discoverable` of the actor | The join date, and the actor's document as it was |
-| `/authorize_interaction`, with a sign-in page | Follow, reply, like and boost from another site's page |
-| Links and addresses in WebFinger | The follow page, and `https://dwk.io/` as an address |
+| `SITE.keepsMastodonApprovals` | At the first request with `MASTODON_API_WRITES_SINCE`, Anglesite signs out the Mastodon apps that can post. Here they could post before, so they stay signed in |
+| `url` and `discoverable` of the actor | The actor's document as it was |
+| Links and addresses in WebFinger | The profile page, and `https://dwk.io/` as an address |
 | `OPTIONS` at `/micropub`, `/media` and `/microsub` | Apps that run in a browser |
+| `/oauth/userinfo` | `@dwk/mastodon-api` has it since beta.12, and the template pins an earlier version |
 | All of `/inbox` to the actor when `INBOX_KV` is not bound | There is no form for messages from visitors |
+
+Posts and profile changes from Mastodon apps, push notifications, `/authorize_interaction` and the join date
+are in Anglesite since [pull request 2738](https://github.com/Anglesite/Anglesite/pull/2738). For step 3,
+`.site-config` needs `MASTODON_API_WRITES_SINCE` and `AP_PUBLISHED` with the values in `site-worker/env.ts`.
+Another time in the first one signs out each Mastodon app that can post.
 
 To update the copy, compare it with the template at the new commit, keep these changes, and write the new
 commit here.
@@ -140,9 +143,12 @@ tokens of the apps that are signed in now, push notifications, and all addresses
    `/authorize_interaction` answer `503`, also for apps that are signed in.
 3. Write down the D1 bookmark and the ID of the live version, as [below](#how-to-undo-a-step).
 
-**After the merge,** first sign in at `/authorize_interaction`: this deploy makes the KV namespace that counts
-the attempts, and a Preview does not test that. Without it, each sign-in and the Mastodon API answer `503`.
-Then do the tests below. When they pass, delete the Cloudflare Access app for `/auth/login`.
+Do these three before the merge, not after it. On December 24, 2026 a merge without the password
+([#139](https://github.com/davidwkeith/dwk.io/pull/139)) stopped the Mastodon API, and
+[#140](https://github.com/davidwkeith/dwk.io/pull/140) took it back.
+
+**After the merge,** first sign in at `/authorize_interaction`: a Preview has no password, so it does not test
+the sign-in. Then do the tests below. When they pass, delete the Cloudflare Access app for `/auth/login`.
 The secrets `OWNER_TOKEN`, `INTROSPECTION_TOKEN`, `ATPROTO_*`, `VC_SIGNING_KEY`, `AP_PRIVATE_KEY`,
 `AP_PUBLIC_KEY` and `AP_PUBLISH_TOKEN` have no use, but keep them until step 4: the version before needs
 some of them.

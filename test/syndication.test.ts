@@ -6,7 +6,9 @@ import { createIndieAuthStore } from "@dwk/indieauth";
 import { createMicropubStore, FEDIVERSE_TARGET_UID } from "@dwk/micropub";
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Ctx } from "../site-worker/env";
 import { siteFetch } from "../site-worker/route";
+import worker from "../worker";
 import { actorEnv, appToken, micropub } from "./actor";
 import { resetD1 } from "./reset";
 
@@ -91,7 +93,7 @@ describe("Micropub → fediverse syndication", () => {
 
   it("keeps the WebSocket of a Mastodon app's live updates", async () => {
     const apEnv = await actorEnv();
-    const headers = { authorization: `Bearer ${await appToken(apEnv)}`, upgrade: "websocket" };
+    const headers = { authorization: `Bearer ${(await appToken(apEnv)).token}`, upgrade: "websocket" };
     const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as Ctx;
     const res = await worker.fetch(new Request("https://dwk.io/api/v1/streaming?stream=user", { headers }), apEnv, ctx);
     expect(res.status).toBe(101);

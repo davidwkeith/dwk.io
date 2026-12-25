@@ -61,13 +61,14 @@ export interface AnglesiteEnv extends Env {
   readonly AP_PROFILE: string;
   readonly AP_PUBLISHED: string;
   readonly MASTODON_API: "true";
-  readonly MASTODON_API_WRITES: "true";
+  readonly MASTODON_API_WRITES_SINCE: string;
   /** `SiteOptions` in `worker/worker.ts`. */
   readonly SITE: {
     readonly indieAuth: typeof config.indieAuth;
     readonly micropub: Pick<MicropubConfig, "generatePostUrl" | "syndicateTo" | "fediverse">;
     readonly websub: Pick<WebSubConfig, "allowedTopics" | "fetch">;
     readonly solidPod: { readonly fetch: typeof fetch };
+    readonly keepsMastodonApprovals: true;
   };
 }
 
@@ -99,12 +100,14 @@ export function anglesiteEnv(env: Env): AnglesiteEnv {
     }),
     AP_PUBLISHED: config.JOINED,
     MASTODON_API: "true",
-    MASTODON_API_WRITES: "true",
+    // Apps can also post and change the profile. A new time here signs out each app that can.
+    MASTODON_API_WRITES_SINCE: "2026-12-24T00:00:00Z",
     SITE: {
       indieAuth: config.indieAuth,
       micropub: config.micropub(env),
       websub: { ...config.websubTopics, fetch: siteFetch(env) },
       solidPod: { fetch: siteFetch(env) },
+      keepsMastodonApprovals: true,
     },
   };
 }

@@ -40,9 +40,9 @@ export default defineConfig(({ isPreview }) => ({
     env: {
       ASSETS: bindings.assets(),
       // Counts the attempts to sign in with the owner's password, which has no other
-      // guard. `cf deploy` makes the namespace on the first deploy. A Preview has no
-      // password, so it gets no namespace either.
-      ...(isPreview ? {} : { SOCIAL_KV: bindings.kv() }),
+      // guard. The namespace is `dwk-social-kv`. A Preview has no password, so it gets no
+      // namespace either.
+      ...(isPreview ? {} : { SOCIAL_KV: bindings.kv({ id: "7dcbdfd249814468a3cbf6f7b9675ecf" }) }),
       // Blob bodies for the pod (BLOBS), and the pictures from Micropub and Mastodon apps (MEDIA).
       BLOBS: bindings.r2({ name: "dwk-blobs" }),
       MEDIA: bindings.r2({ name: "dwk-media" }),

@@ -64,6 +64,7 @@ it("gives an app that the owner did not approve no posts", async () => {
 
 it("sends /oauth/userinfo to the package, which asks for a token", async () => {
   expect((await send("/oauth/userinfo")).status).toBe(401);
+  expect((await send("/oauth/userinfo", { method: "POST" })).status).toBe(401);
 });
 
 it("answers the Trending tab with empty lists, not a 404", async () => {
@@ -104,4 +105,20 @@ it("lets an app that the owner approved change the profile and post a picture", 
   expect(await saved.json()).toMatchObject({ created_at: expect.stringContaining("2026-10-21") });
   const actor = await siteFetch(apEnv)("https://dwk.io/users/dwk", { headers: { accept: "application/activity+json" } });
   expect(((await actor.json()) as { summary: string }).summary).toContain("changed in an app");
+});
+
+it("keeps the apps that the owner approved before this Worker signed in, and signs them out for a new setting", async () => {
+  const apEnv = await actorEnv();
+  const { token } = await appToken(apEnv, "read write follow");
+  // The token is in the database, as from the Worker before this one, and the setting is not.
+  await apEnv.AUTH_DB.prepare("DELETE FROM anglesite_settings_seen").run();
+  const post = () =>
+    siteFetch(apEnv)("https://dwk.io/api/v1/statuses", { method: "POST", headers: { authorization: `Bearer ${token}` }, body: new URLSearchParams({ status: "Hello" }) });
+  expect((await post()).status).toBe(200);
+  const seen = () => apEnv.AUTH_DB.prepare("SELECT value FROM anglesite_settings_seen WHERE name = 'mastodon-writes'").first("value");
+  expect(await seen()).toBe("2026-12-24T00:00:00Z");
+
+  // As if the last setting was another one.
+  await apEnv.AUTH_DB.prepare("UPDATE anglesite_settings_seen SET value = '2026-12-23T00:00:00Z'").run();
+  expect((await post()).status).toBe(401);
 });
