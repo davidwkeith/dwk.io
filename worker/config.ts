@@ -33,6 +33,12 @@ export const logger = consoleLogger({ minLevel: "info" });
  */
 export const USERNAME = site.identity.fediverse.handle;
 
+/**
+ * The actor's join date: the first version of this Worker with the `@dwk`
+ * packages. Not midnight UTC, which an app in California shows as the day before.
+ */
+const JOINED = "2026-10-21T17:03:01.000Z";
+
 export const host = new URL(site.url).host;
 /** The owner's IndieAuth profile URL. */
 export const me = homeUrl;
@@ -226,6 +232,8 @@ export function activitypub(env: Env): ActivityPubConfig {
       image: site.identity.fediverse.header,
       url: me,
       discoverable: true,
+      // The same join date for the apps of people on other servers.
+      published: JOINED,
       // The Mastodon account this actor is the `Move` target of.
       alsoKnownAs: site.identity.fediverse.alsoKnownAs,
       // The old Mastodon account's profile fields. Mastodon shows a link verified when
@@ -282,8 +290,8 @@ export function mastodonApi(env: Env): Omit<MastodonApiConfig, "backend"> {
       url: me,
       avatar: schema.author.image,
       header: site.identity.fediverse.header,
-      // First deploy of this composition; without it clients render the epoch.
-      createdAt: "2026-10-21T00:00:00.000Z",
+      // Without it clients render the epoch.
+      createdAt: JOINED,
     },
     // An app that the owner approved with the `write` or `follow` scope can post, reply,
     // edit, delete, pin, like, boost, bookmark, follow, mute and block as @dwk@dwk.io, and

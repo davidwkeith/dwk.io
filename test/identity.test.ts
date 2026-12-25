@@ -67,6 +67,7 @@ describe("the fediverse actor", () => {
       publicKey: { id: `${actor}#main-key`, owner: actor },
       endpoints: { sharedInbox: "https://dwk.io/inbox" },
       alsoKnownAs: ["https://xn--4t8h.dwk.io/users/dwk"],
+      published: "2026-10-21T17:03:01.000Z",
     });
   });
 
