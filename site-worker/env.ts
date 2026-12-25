@@ -28,6 +28,7 @@ export type Ctx = Parameters<WebmentionHandler>[2];
 export interface Env extends WebmentionEnv, MicropubEnv, MicrosubEnv, WebSubEnv, Omit<SolidPodEnv, "POD"> {
   readonly ASSETS: { fetch(request: Request): Promise<Response> };
   readonly WEBMENTION_RATE_LIMITER: RateLimiter;
+  readonly APP_RATE_LIMITER: RateLimiter;
   /** Counts the sign-in attempts. Not in a Preview, where nobody can sign in. */
   readonly SOCIAL_KV?: { get(key: string): Promise<string | null>; put(key: string, value: string): Promise<void> };
 

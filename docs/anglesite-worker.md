@@ -68,6 +68,9 @@ are in Anglesite since [pull request 2738](https://github.com/Anglesite/Anglesit
 `.site-config` needs `MASTODON_API_WRITES_SINCE` and `AP_PUBLISHED` with the values in `site-worker/env.ts`.
 Another time in the first one signs out each Mastodon app that can post.
 
+This site has newer `@dwk` packages than the template at that commit. Anglesite needs the same ones before
+step 3, or the app's publish goes back to the older ones.
+
 To update the copy, compare it with the template at the new commit, keep these changes, and write the new
 commit here.
 

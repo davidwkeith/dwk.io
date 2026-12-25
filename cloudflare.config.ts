@@ -59,6 +59,9 @@ export default defineConfig(({ isPreview }) => ({
       // outbound fetch per accepted request. The namespace is an arbitrary
       // account-unique id, not a created resource.
       WEBMENTION_RATE_LIMITER: bindings.rateLimit({ namespace: "1", simple: { limit: 30, period: 60 } }),
+      // The same for an app's sign-in with the Mastodon API (one uses two or
+      // three of these requests): an app registers itself without the owner.
+      APP_RATE_LIMITER: bindings.rateLimit({ namespace: "2", simple: { limit: 20, period: 60 } }),
     },
     // The Durable Objects that worker.ts exports. The site uses the first two, and
     // the other three only keep their data until step 4 in docs/anglesite-worker.md.

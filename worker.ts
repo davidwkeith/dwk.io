@@ -34,6 +34,15 @@ const QUEUES: Readonly<Record<string, string>> = {
   "dwk-microsub": "dwk-microsub",
 };
 
+/** What an app calls to register and to sign in with the Mastodon API. */
+const APP_SIGN_IN_PATHS = new Set(["/api/v1/apps", "/oauth/token", "/oauth/revoke"]);
+
+/** Whether the sender's address is still within the limit of a public endpoint. */
+async function isWithin(limiter: Env["APP_RATE_LIMITER"], request: Request) {
+  const { success } = await limiter.limit({ key: request.headers.get("cf-connecting-ip") ?? "unknown" });
+  return success;
+}
+
 interface ScheduledController {
   readonly cron: string;
   readonly scheduledTime: number;
@@ -53,6 +62,11 @@ export default {
     if (url.hostname.startsWith("www.")) {
       url.hostname = url.hostname.slice(4);
       return Response.redirect(url.toString(), 301);
+    }
+    if (request.method === "POST" && APP_SIGN_IN_PATHS.has(url.pathname) && !(await isWithin(env.APP_RATE_LIMITER, request))) {
+      // An app in a browser can read the answer only with the CORS header, and
+      // expects the error format of the Mastodon API.
+      return secure(Response.json({ error: "Too many requests" }, { status: 429, headers: { "access-control-allow-origin": "*", "retry-after": "60" } }));
     }
     try {
       const response = url.pathname === "/webmention" ? await receiveWebmention(request, env, ctx) : await handle(request, env, ctx);
@@ -123,9 +137,7 @@ async function receiveWebmention(request: Request, env: Env, ctx: Ctx): Promise<
   if (request.method === "POST") {
     // Each accepted request makes the queue consumer fetch an arbitrary
     // source URL, so cap abuse of this public endpoint per sender IP.
-    const key = request.headers.get("cf-connecting-ip") ?? "unknown";
-    const { success } = await env.WEBMENTION_RATE_LIMITER.limit({ key });
-    if (!success) return answer(new Response("Too Many Requests", { status: 429 }));
+    if (!(await isWithin(env.WEBMENTION_RATE_LIMITER, request))) return answer(new Response("Too Many Requests", { status: 429 }));
   }
   return answer(await handle(request, env, ctx));
 }
