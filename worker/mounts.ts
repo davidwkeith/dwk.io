@@ -231,7 +231,7 @@ export const mounts: readonly Mount[] = [
   {
     // Mastodon-compatible client API over the same actor Durable Object.
     name: "@dwk/mastodon-api",
-    matches: (url) => prefix("/api/v1", "/api/v2")(url) || exact("/oauth/authorize", "/oauth/token", "/oauth/revoke")(url),
+    matches: (url) => prefix("/api/v1", "/api/v2")(url) || exact("/oauth/authorize", "/oauth/token", "/oauth/revoke", "/oauth/userinfo")(url),
     create: (env) =>
       createActivitypubMastodonApi({
         config: resolveConfig(config.activitypub(env)),

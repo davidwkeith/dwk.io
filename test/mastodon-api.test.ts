@@ -66,6 +66,10 @@ it("gives an app that the owner did not approve no posts", async () => {
   }
 });
 
+it("sends /oauth/userinfo to the package, which asks for a token", async () => {
+  expect((await send("/oauth/userinfo")).status).toBe(401);
+});
+
 it("answers the Trending tab with empty lists, not a 404", async () => {
   for (const path of ["/api/v1/trends/tags", "/api/v1/trends/statuses", "/api/v1/trends/links"]) {
     const response = await send(path);

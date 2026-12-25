@@ -8,6 +8,7 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as config from "../worker/config";
 import type { Ctx, Env } from "../worker/env";
+import worker from "../worker";
 import { signConsent } from "../worker/login";
 import { siteFetch } from "../worker/mounts";
 import { withObjects } from "../worker/objects";
@@ -175,6 +176,18 @@ describe("Micropub → fediverse syndication", () => {
     expect((await posts()).find((status) => status.id === copy.id)?.content).toBe(copy.content);
     expect((await api("DELETE", `statuses/${id}`)).status).toBe(200);
     expect((await posts()).map((status) => status.id)).not.toContain(id);
+  });
+
+  it("keeps the WebSocket of a Mastodon app's live updates", async () => {
+    const apEnv = await actorEnv();
+    const headers = { authorization: `Bearer ${await appToken(apEnv)}`, upgrade: "websocket" };
+    const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as Ctx;
+    const res = await worker.fetch(new Request("https://dwk.io/api/v1/streaming?stream=user", { headers }), apEnv, ctx);
+    expect(res.status).toBe(101);
+    const socket = (res as unknown as { webSocket: { accept(): void; close(code: number): void } }).webSocket;
+    expect(socket).toBeTruthy();
+    socket.accept();
+    socket.close(1000);
   });
 
   it("serves the site's own feeds in-process, as the WebSub hub fetches them", async () => {
