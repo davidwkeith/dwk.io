@@ -6,7 +6,7 @@ import { wantsActivityJson } from "@dwk/activitypub";
 import { schema } from "../src/data/schema";
 import { site } from "../src/data/site";
 import type { Ctx, Env } from "./env";
-import { escapeHtml, httpUrl, timeTag } from "./html";
+import { escapeHtml, formatDate, httpUrl, timeTag } from "./html";
 import { fillShell, SHELL_PATH } from "./posts";
 
 type Handler = (request: Request, env: Env, ctx: Ctx) => Promise<Response>;
@@ -69,6 +69,12 @@ function attachmentHtml(value: unknown) {
   return `<img class="u-photo" src="${escapeHtml(src)}" alt="${alt}"${size}>`;
 }
 
+/** With the time, because a poll can end minutes after its post. The Worker's clock is UTC. */
+function pollEnd(end: Date) {
+  const iso = end.toISOString();
+  return `<p>The poll ${end.getTime() <= Date.now() ? "ended" : "ends"} on <time datetime="${iso}">${formatDate(end)}, ${iso.slice(11, 16)} UTC</time></p>`;
+}
+
 /** The options of a poll, with their votes when the poll does not hide them, and its end. */
 function pollHtml({ oneOf, anyOf, endTime }: Note) {
   const options = list(anyOf ?? oneOf).map((option) => {
@@ -79,7 +85,7 @@ function pollHtml({ oneOf, anyOf, endTime }: Note) {
   });
   if (options.length === 0) return "";
   const end = date(endTime);
-  return `<ul>${options.join("")}</ul>${end ? `<p>End of the poll: ${timeTag(end, "poll-end")}</p>` : ""}`;
+  return `<ul>${options.join("")}</ul>${end ? pollEnd(end) : ""}`;
 }
 
 export function noteView(note: Note) {
