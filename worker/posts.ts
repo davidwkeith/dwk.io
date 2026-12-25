@@ -102,8 +102,9 @@ const OPEN_VISIBILITIES: readonly unknown[] = ["public", "unlisted"];
  * it doesn't know hides the post too.
  */
 export function isPublic(record: PostRecord) {
-  const visibility = record.properties.visibility ?? [];
-  return !record.deleted && first(record.properties, "post-status") !== "draft" && visibility.every((v) => OPEN_VISIBILITIES.includes(v));
+  // Every value counts: a client's `add` update puts "draft" after "published".
+  const { "post-status": status = [], visibility = [] } = record.properties;
+  return !record.deleted && status.every((v) => v === "published") && visibility.every((v) => OPEN_VISIBILITIES.includes(v));
 }
 
 function isListed(record: PostRecord) {

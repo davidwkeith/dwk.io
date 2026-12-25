@@ -87,6 +87,18 @@ describe("posts", () => {
     for (const path of ["/posts/draft", "/posts/private", "/posts/contacts", "/posts/missing"]) expect((await get(path)).status).toBe(404);
   });
 
+  it("hides a post if any of its values hides it, as after an update that adds one", async () => {
+    await post("published", { content: ["x"], "post-status": ["published"], visibility: ["public"] });
+    await post("now-draft", { content: ["x"], "post-status": ["published", "draft"] });
+    await post("now-contacts", { content: ["x"], visibility: ["public", "contacts"] });
+    expect((await get("/posts/published")).status).toBe(200);
+    const list = await (await get("/posts/")).text();
+    for (const slug of ["now-draft", "now-contacts"]) {
+      expect((await get(`/posts/${slug}`)).status).toBe(404);
+      expect(list).not.toContain(`/posts/${slug}`);
+    }
+  });
+
   it("hides a post whose visibility it doesn't know", async () => {
     await post("circle", { name: ["Circle"], content: ["x"], visibility: ["circle"] });
     expect((await get("/posts/circle")).status).toBe(404);
