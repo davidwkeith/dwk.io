@@ -26,6 +26,10 @@ describe("rate limits", () => {
   it.each(["/api/v1/apps", "/oauth/token", "/oauth/revoke"])("limits POST %s for each address", async (path) => {
     const res = await send(path, { body: "client_name=x" });
     expect(res.status).toBe(429);
+    // Readable for an app in a browser, in the error format of the Mastodon API.
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+    expect(res.headers.get("retry-after")).toBe("60");
+    expect(await res.json()).toEqual({ error: "Too many requests" });
     expect(apps.limit).toHaveBeenCalledExactlyOnceWith({ key: "192.0.2.7" });
     expect(webmentions.limit).not.toHaveBeenCalled();
   });

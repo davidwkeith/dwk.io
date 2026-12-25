@@ -37,9 +37,10 @@ async function mentionsFor(env: Env, target: string) {
 /**
  * The inbox keeps the content as `@dwk/mf2` cleaned it when it came. Clean it
  * again, so that an older row also follows the rules of the version in use.
+ * Only a reply shows its content ({@link renderMention}), and the work is not small.
  */
 async function withCleanContent(mention: VerifiedMention): Promise<VerifiedMention> {
-  if (!mention.content) return mention;
+  if (mention.interactionType !== "reply" || !mention.content) return mention;
   return { ...mention, content: await sanitizeHtml(mention.content, { baseUrl: mention.source }) };
 }
 

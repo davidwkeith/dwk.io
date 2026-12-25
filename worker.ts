@@ -91,7 +91,12 @@ export default {
       const key = request.headers.get("cf-connecting-ip") ?? "unknown";
       const { success } = await limiter.limit({ key });
       if (!success) {
-        const limited = new Response("Too Many Requests", { status: 429 });
+        // An app in a browser can read the answer only with the CORS header, and
+        // expects the error format of the Mastodon API.
+        const limited =
+          limiter === env.APP_RATE_LIMITER
+            ? Response.json({ error: "Too many requests" }, { status: 429, headers: { "access-control-allow-origin": "*", "retry-after": "60" } })
+            : new Response("Too Many Requests", { status: 429 });
         const form = browserForm ? await readForm() : null;
         return secure(form ? await formResult(form, limited) : limited);
       }
