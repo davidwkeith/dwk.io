@@ -12,6 +12,17 @@ const d1 = () => bindings.d1({ name: "dwk-indieauth", id: "1c0d0b8a-87e3-4858-89
 // worker.ts dispatches each batch on these names.
 const QUEUES = ["dwk-webmention-verify", "dwk-websub", "dwk-microsub"] as const;
 
+// How long a consumer tries a message again. The packages set the delay before each
+// retry: 30 seconds, doubled each time, up to an hour. So 10 retries last about 4 hours,
+// and the default of 3 lasts 3.5 minutes. A message that still fails goes to the
+// dead-letter queue, which the deploy makes if it doesn't exist. `dwk-microsub` keeps the
+// default: the cron polls every feed again after 15 minutes.
+// https://developers.cloudflare.com/queues/configuration/dead-letter-queues/
+const RETRIES: Partial<Record<(typeof QUEUES)[number], { maxRetries: number; deadLetterQueue: string }>> = {
+  "dwk-webmention-verify": { maxRetries: 10, deadLetterQueue: "dwk-webmention-verify-dead" },
+  "dwk-websub": { maxRetries: 10, deadLetterQueue: "dwk-websub-dead" },
+};
+
 export default defineConfig(({ isPreview }) => ({
   // Pins cf to this account when a login can reach several.
   accountId: "a512f9f4b2868e12e6ad44a191fd5b96",
@@ -80,6 +91,6 @@ export default defineConfig(({ isPreview }) => ({
     // posts (worker.ts `scheduled`).
     triggers: isPreview
       ? []
-      : [triggers.scheduled({ schedule: "*/15 * * * *" }), ...QUEUES.map((name) => triggers.queue({ name }))],
+      : [triggers.scheduled({ schedule: "*/15 * * * *" }), ...QUEUES.map((name) => triggers.queue({ name, ...RETRIES[name] }))],
   },
 }));

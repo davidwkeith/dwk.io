@@ -170,6 +170,8 @@ rm oidc.jwk
 curl -X POST https://dwk.io/admin/init -H "Authorization: Bearer $OWNER_TOKEN"
 ```
 
+**Queue retries:** the webmention and WebSub consumers try a failed message again 10 times, in about 4 hours (`RETRIES` in `cloudflare.config.ts`; the packages set the delays). What still fails goes to `dwk-webmention-verify-dead` or `dwk-websub-dead`. No code reads these two queues, and the free plan [deletes a message after 24 hours](https://developers.cloudflare.com/queues/platform/limits/). To look: `npx cf queues list` for the ID, then `npx cf queues messages peek <queue-id>`. Only a message that the package asks to retry gets there: a webmention whose source answers `403`, or a WebSub subscriber that does not confirm its subscription, is dropped at the first try. `dwk-microsub` keeps the default of 3 retries, because the cron polls each feed again after 15 minutes.
+
 Each Preview holds its own copy of the five Durable Object namespaces, and the free plan allows 100 per account: past about 19 Previews, new ones fail to deploy (`code: 10067`). `.github/workflows/preview-cleanup.yml` deletes a PR's Preview when the PR is merged or closed (secret `CLOUDFLARE_API_TOKEN`, Workers Scripts: Edit, in the repository's `Cloudflare` environment); delete older ones by hand with `npx cf previews delete <branch> --worker dwk --force`.
 
 Previews do not inherit production secrets. Set a Preview's own when you deploy it by hand: `npx cf previews deploy --secrets-file <file>` (JSON or `.env` format), or set them once for every future Preview in the dashboard ([Settings → Variables and secrets → **Previews Base**](https://developers.cloudflare.com/workers/previews/configuration/#dashboard-configuration)); `cf` 1.3 has no command for that.
