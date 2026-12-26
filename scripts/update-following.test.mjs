@@ -54,6 +54,11 @@ test("leaves out what is private, and says so without the address", () => {
   assert.equal(flat(build(readOpml(OPML), { ...DEFAULTS, allow: ["Members"] }).following).length, 4);
 });
 
+test("a refused name also refuses its address under another name", () => {
+  const entries = [{ name: "The Show Podcast", feed: "http://feeds.example/show", page: "" }, { name: "The Show", feed: "https://feeds.example/show", page: "", public: true }];
+  for (const list of [entries, entries.toReversed()]) assert.deepEqual(build(list, { ...DEFAULTS, never: ["The Show Podcast"] }).following, []);
+});
+
 test("knows an address that can have a key in it", () => {
   for (const address of [
     "https://me:pw@a.example/feed",
@@ -61,10 +66,16 @@ test("knows an address that can have a key in it", () => {
     "https://api.example/feed/podcast/1/private/x.rss",
     "https://feeds.example/podcasts/a1b2c3d4e5f6a7b8c9",
     "https://a.example/0b1c2d3e-aaaa-bbbb-cccc-0123456789ab.rss",
+    "https://a.example/1a2b3c4d5e6f78",
+    "https://a.example/rss/483920174839201748",
+    "https://a.example/f/kdjfhgkwjehrtkjwhert",
+    "https://a.example/f/aB3-dE5fG7hJ9k-Lm2nP4qR6s",
+    "https://a.example/feed#token=abc",
   ]) assert.equal(looksPrivate(address), true, address);
   for (const address of [
     "https://a.example/feed.xml?format=rss",
     "https://a.example/2026/a-long-address-with-many-words-and-1-number/feed",
+    "https://a.example/thegreenwebfoundation/index.xml",
     "https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijk1234567890x",
   ]) assert.equal(looksPrivate(address), false, address);
 });

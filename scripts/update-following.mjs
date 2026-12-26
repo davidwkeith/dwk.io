@@ -180,9 +180,11 @@ async function findShows(shows, folder, current) {
       const feed = secure(show.feedUrl);
       const before = current.find((entry) => entry.feed === feed);
       // A server that is down for a moment must not remove a show from the list.
-      const res = await get(feed).catch(() => undefined);
-      if (!res?.ok) return before ? { entry: { ...before, folder, public: true } } : { left: `${name}: its public feed did not answer` };
-      const read = readShowFeed(await res.text());
+      const xml = await get(feed)
+        .then((res) => (res.ok ? res.text() : undefined))
+        .catch(() => undefined);
+      if (xml === undefined) return before ? { entry: { ...before, folder, public: true } } : { left: `${name}: its public feed did not answer` };
+      const read = readShowFeed(xml);
       if (read.private) return { left: `${name}: its feed asks not to be listed` };
       return { entry: { public: true, folder, name, feed, page: read.page || `https://podcasts.apple.com/podcast/id${id}` } };
     }),
@@ -201,7 +203,7 @@ const secure = (url) => url.replace(/^http:\/\//i, "https://");
  */
 export function looksPrivate(address) {
   const url = new URL(address);
-  if (url.username || url.password) return true;
+  if (url.username || url.password || url.hash) return true;
   for (const [key, value] of url.searchParams) {
     // YouTube's feed addresses: the ID is that of a public channel or playlist.
     if (/^(channel|playlist)_id$/.test(key)) continue;
@@ -210,15 +212,25 @@ export function looksPrivate(address) {
   return url.pathname.split("/").some((part) => /^private$/i.test(part) || random(part));
 }
 
+/** Looks at the parts between hyphens and dots, so that a long title made of words is not "random". */
 const random = (text) =>
-  /[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}/i.test(text) ||
-  (text.match(/[A-Za-z0-9_]{16,}/g) ?? []).some((run) => /\d/.test(run) && /[A-Za-z]/.test(run));
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(text) ||
+  text.split(/[^\w-]+/).some(
+    (word) =>
+      // base64url, where a hyphen is part of the key.
+      (word.length >= 20 && /[a-z]/.test(word) && /[A-Z]/.test(word) && /\d/.test(word)) ||
+      word.split("-").some(
+        (run) => run.length >= 12 && (/^\d+$/.test(run) || (/\d/.test(run) && /[a-z]/i.test(run)) || (run.length >= 16 && /[bcdfghjklmnpqrstvwxz]{6}/i.test(run))),
+      ),
+  );
 
 /** The new list, in the order of the entries, and the feeds that it leaves out. */
 export function build(entries, { skipFolders, never, allow }) {
   const folders = new Map([[undefined, []]]);
   const left = [];
   const seen = new Set();
+  // A show can have another name in the other app, so a refused name also refuses its address.
+  const refused = new Set(entries.filter(({ name }) => has(never, name)).map(({ feed }) => secure(feed)));
   for (const { folder, name, feed: address, page, public: isPublic } of entries) {
     if (folder && has(skipFolders, folder)) continue;
     const feed = secure(address);
@@ -227,7 +239,7 @@ export function build(entries, { skipFolders, never, allow }) {
       continue;
     }
     const { host } = new URL(feed);
-    if (OWN_HOSTS.includes(host.replace(/^www\./, "")) || has(never, name) || seen.has(feed)) continue;
+    if (OWN_HOSTS.includes(host.replace(/^www\./, "")) || refused.has(feed) || seen.has(feed)) continue;
     // An address from Apple's directory is public, also when it has a random part.
     if (!isPublic && looksPrivate(feed) && !has(allow, name)) {
       left.push(`${name}: the address at ${host} looks private (to list it, add the name to "allow" in the settings)`);
@@ -333,27 +345,35 @@ async function main() {
   // The subscriptions come first, so a show that is also in NetNewsWire stays in its folder there.
   const entries = [...subscriptions, ...podcasts.entries];
 
-  let { following, left } = build(entries, settings);
-  const { added, removed, changed } = compare(before, following);
-  const print = (title, lines) => lines.length > 0 && console.log(`\n${title}\n${lines.map((line) => `  ${line}`).join("\n")}`);
-  const label = (entry) => `${entry.name} (${entry.folder ?? "no folder"})`;
-  print("Left out:", [...podcasts.left, ...left]);
-  print("Removed:", removed.map(label));
-  print("Changed name, folder or page:", changed.length > 20 ? [`${changed.length} feeds`] : changed.map(label));
-  print("New, and public after you publish:", added.map((entry, index) => `${index + 1}. ${label(entry)}  ${entry.feed}`));
-  if (added.length + removed.length + changed.length === 0) return console.log("\nThe list is up to date.");
+  const show = () => {
+    const { following, left } = build(entries, settings);
+    const { added, removed, changed } = compare(before, following);
+    const print = (title, lines) => lines.length > 0 && console.log(`\n${title}\n${lines.map((line) => `  ${line}`).join("\n")}`);
+    const label = (entry) => `${entry.name} (${entry.folder ?? "no folder"})`;
+    print("Left out:", [...podcasts.left, ...left]);
+    print("Removed:", removed.map(label));
+    print("Changed name, folder or page:", changed.length > 20 ? [`${changed.length} feeds`] : changed.map(label));
+    print("New, and public after you publish:", added.map((entry, index) => `${index + 1}. ${label(entry)}  ${entry.feed}`));
+    const upToDate = added.length + removed.length + changed.length === 0;
+    if (upToDate) console.log("\nThe list is up to date.");
+    return { following, added, upToDate };
+  };
+
+  let { following, added, upToDate } = show();
+  if (upToDate) return;
   if (dryRun) return console.log("\nNothing is written (--dry-run).");
 
   const terminal = createInterface({ input: process.stdin, output: process.stdout });
   try {
-    if (added.length > 0) {
-      let secret;
-      while (!secret) secret = pick(await terminal.question("\nNumbers of new feeds that must stay private (for example 2 5), or Enter for none: "), added);
-      if (secret.length > 0) {
-        settings = { ...settings, never: [...new Set([...settings.never, ...secret.map(({ name }) => name)])] };
-        await saveSettings(options.settings, settings);
-        ({ following } = build(entries, settings));
-      }
+    while (added.length > 0) {
+      const secret = pick(await terminal.question("\nNumbers of new feeds that must stay private (for example 2 5), or Enter for none: "), added);
+      if (!secret) continue;
+      if (secret.length === 0) break;
+      settings = { ...settings, never: [...new Set([...settings.never, ...secret.map(({ name }) => name)])] };
+      await saveSettings(options.settings, settings);
+      // Show the result again: a refused name can also remove another feed.
+      ({ following, added, upToDate } = show());
+      if (upToDate) return;
     }
     const count = flat(following).length;
     if (!/^y(es)?$/i.test((await terminal.question(`Write the list of ${count} feeds? [y/N] `)).trim())) return console.log("Nothing is written.");
