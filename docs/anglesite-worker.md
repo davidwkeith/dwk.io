@@ -42,6 +42,28 @@ The Worker already has secrets with the names `AP_PRIVATE_KEY`, `AP_PUBLIC_KEY` 
 `AP_PUBLISH_TOKEN`. This repo never used them, so they are possibly a different key. Do not use them
 as they are.
 
+### Standard.site records
+
+Each article's record key comes from three things: the publication's key, the article's path, and its
+date ([the rule](https://github.com/davidwkeith/workers/blob/main/spec/packages/standard-site.md#records)).
+If one of them changes, the article gets a second record. So in step 3:
+
+1. Put the publication's key from `src/data/standard-site.ts` into `.site-config` as
+   `ATPROTO_SITE_ID` **before** the first publish from Anglesite. Without it, Anglesite makes a new
+   publication, and subscribers stay with the old one. The app reads a key there since
+   [Anglesite pull request 2820](https://github.com/Anglesite/Anglesite/pull/2820), which must be
+   merged first.
+2. Compare an article's address before and after the move. The Worker's posts are at `/posts/<slug>`,
+   and Anglesite's pages end in a slash, as `/posts/<slug>/`. The path in the record must be the one
+   of the page, so do not change the path in the record only. Compare the dates too: they must be the
+   same to the millisecond.
+3. If the address and the date stay the same, press **Disconnect, and leave the records** at `/auth/login?flow=standard-site`
+   and leave the records. If one of them changes, delete all records there instead. Anglesite does not
+   know the records of the Worker, so it cannot delete them later. The publication keeps its key in
+   both cases.
+4. Only then connect the Bluesky account in Anglesite, and publish. Its setting **Publish posts to the
+   Atmosphere** is on from the start, so a publish before that would give two writers.
+
 ## What each endpoint becomes
 
 | Now | In the template | Result |
@@ -64,7 +86,7 @@ as they are.
 | `/storage`, `/webauthn`, `/credentials`, `/xrpc` | None. In the catalog only | For tests only. Removed, unless DWK wants them |
 | Posts at `/posts/<slug>`, shown at once | The app pulls new posts into git, and they show after the next publish | A different way to publish. There are no public posts now |
 | Webmentions put in the page by the Worker | The app pulls them into git (`data/interactions/`) | The component on the page changes |
-| Standard.site records of the articles (cron) | The app writes them when it publishes | **One writer only.** DWK decided on December 26, 2026: the Worker writes them now, and Anglesite after the move. The app writes records only when it publishes, and only for the articles in the site's files. So it cannot write one for a Micropub post, which is in D1, until step 3 puts these posts in git. In step 2 the Worker stays the writer, with the new owner sign-in in `authenticateOwner`. In step 3, disconnect here and leave the records, then let the app write them. Its record keys must follow [the key rule](https://github.com/davidwkeith/workers/blob/main/spec/packages/standard-site.md#records) first, and the publication must keep its key |
+| Standard.site records of the articles (cron) | The app writes them when it publishes | **One writer only.** DWK decided on December 26, 2026: the Worker writes them now, and Anglesite after the move. The app writes records only when it publishes, and only for the articles in the site's files. So it cannot write one for a Micropub post, which is in D1, until step 3 puts these posts in git. In step 2 the Worker stays the writer, with the new owner sign-in in `authenticateOwner`. Step 3 changes the writer: see [Standard.site records](#standardsite-records) |
 | Outgoing webmentions, fediverse replies on posts (cron) | The app does this, not a cron | It occurs when the app is open |
 
 ## Steps

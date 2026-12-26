@@ -8,7 +8,8 @@ import { site } from "./site";
  */
 export const publication: Publication = {
   did: site.identity.atprotoDid,
-  // Never change it: another key is another publication, and subscribers stay with the old one.
+  // Never change it: another key is another publication. Subscribers stay with the old one, and each
+  // article gets a second record. Anglesite must use this key too when it writes the records.
   rkey: "3n5ku2ismousm",
   url: site.url,
   name: site.title,
