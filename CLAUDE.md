@@ -40,6 +40,7 @@ DWK's home page: projects, posts, and a CV, plus the IndieWeb and fediverse endp
 - `site.ts` — Site metadata (title, URL, social links, head links, identity endpoints)
 - `navigation.ts` — Nav menu items
 - `schema.ts` — Schema.org Person JSON-LD template
+- `following.ts` — The feeds that DWK follows, public at `/.well-known/following.opml` ([FollowSpec](https://followspec.org)). Add a feed only when DWK says that it can be public
 - `cv.ts` — CV content for `/cv/`; its `headline` is also the intro on the home page
 
 **Layouts** (`src/layouts/`):
