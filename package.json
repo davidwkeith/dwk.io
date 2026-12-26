@@ -53,6 +53,7 @@
     "@dwk/remotestorage": "1.0.0",
     "@dwk/solid-oidc": "1.0.1",
     "@dwk/solid-pod": "1.0.0-beta.10",
+    "@dwk/standard-site": "1.0.0-beta.0",
     "@dwk/vc": "1.0.0",
     "@dwk/webauthn": "1.0.0",
     "@dwk/websub": "1.0.0"

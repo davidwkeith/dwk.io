@@ -64,6 +64,7 @@ as they are.
 | `/storage`, `/webauthn`, `/credentials`, `/xrpc` | None. In the catalog only | For tests only. Removed, unless DWK wants them |
 | Posts at `/posts/<slug>`, shown at once | The app pulls new posts into git, and they show after the next publish | A different way to publish. There are no public posts now |
 | Webmentions put in the page by the Worker | The app pulls them into git (`data/interactions/`) | The component on the page changes |
+| Standard.site records of the articles (cron) | The app writes them when it publishes | **One writer only.** In step 2 this stays, with the new owner sign-in in `authenticateOwner`. In step 3, disconnect here and leave the records, then let the app write them. Its record keys must follow [the key rule](https://github.com/davidwkeith/workers/blob/main/spec/packages/standard-site.md#records) first, and the publication must keep its key |
 | Outgoing webmentions, fediverse replies on posts (cron) | The app does this, not a cron | It occurs when the app is open |
 
 ## Steps

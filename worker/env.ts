@@ -13,6 +13,7 @@ import type { MicrosubEnv } from "@dwk/microsub";
 import type { RemoteStorageEnv } from "@dwk/remotestorage";
 import type { SolidOidcEnv } from "@dwk/solid-oidc";
 import type { SolidPodEnv } from "@dwk/solid-pod";
+import type { StandardSiteEnv } from "@dwk/standard-site";
 import type { VcEnv } from "@dwk/vc";
 import type { WebAuthnEnv } from "@dwk/webauthn";
 import type { WebmentionEnv, WebmentionHandler } from "@dwk/webmention";
@@ -43,7 +44,8 @@ export interface Env
     SolidOidcEnv,
     WebAuthnEnv,
     VcEnv,
-    AtprotoPdsEnv {
+    AtprotoPdsEnv,
+    StandardSiteEnv {
   readonly ASSETS: { fetch(request: Request): Promise<Response> };
   readonly WEBMENTION_RATE_LIMITER: RateLimiter;
   readonly APP_RATE_LIMITER: RateLimiter;

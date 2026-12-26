@@ -3,12 +3,16 @@ interface Props {
   canonicalUrl: string;
 }
 
+import { standardSiteLinks } from '@dwk/standard-site/records';
 import { site } from '../data/site';
+import { publication } from '../data/standard-site';
 
 const { canonicalUrl } = Astro.props;
 // The home page is a WebSub topic (the hub's allowedTopics in worker/config.ts);
 // other pages aren't, so they don't advertise the hub.
 const isHubTopic = canonicalUrl === new URL('/', site.url).toString();
+// The home page is the publication; an article names its own record (worker/standard-site.ts).
+const publicationLinks = isHubTopic ? standardSiteLinks(publication) : [];
 ---
 
 <link rel="canonical" href={canonicalUrl}>
@@ -27,6 +31,9 @@ const isHubTopic = canonicalUrl === new URL('/', site.url).toString();
 <!-- WebSub -->
 {isHubTopic && <link rel="hub" href={site.hub} />}
 {isHubTopic && <link rel="self" href={canonicalUrl} />}
+
+<!-- Standard.site: the publication's record in the site's Bluesky account -->
+{publicationLinks.map(link => <link rel={link.rel} href={link.href} />)}
 
 <!-- Feeds -->
 <link rel="alternate" type="application/json" href={`${site.url}/feed.json`} title="JSON Feed" />

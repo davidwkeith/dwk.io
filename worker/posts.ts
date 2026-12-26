@@ -5,6 +5,7 @@
 import { createMicropubStore, MAX_LIMIT, type GeneratePostUrl, type PostRecord } from "@dwk/micropub";
 import { schema } from "../src/data/schema";
 import { site } from "../src/data/site";
+import { articleLinks, isArticle } from "./articles";
 import type { Env } from "./env";
 import { escapeHtml, httpUrl, rewriter, timeTag, type RewriterElement } from "./html";
 
@@ -120,6 +121,8 @@ export interface PostView {
   readonly title: string;
   readonly summary: string;
   readonly contentHtml: string;
+  /** The content as plain text, without the photos. */
+  readonly text: string;
   readonly published: Date;
   readonly updated: Date;
   readonly categories: string[];
@@ -134,6 +137,7 @@ export function viewOf(record: PostRecord): PostView {
     title: titleOf(record),
     summary,
     contentHtml: html + photosHtml(record.properties),
+    text,
     published: publishedOf(record),
     updated: new Date(record.updatedAt * 1000),
     categories: strings(record.properties, "category"),
@@ -227,7 +231,7 @@ function indexHtml(records: readonly PostRecord[]) {
 /** Fill the shell's `<head>` and `[data-post]` for one rendered page. */
 export function fillShell(
   shell: Response,
-  page: { url: string; title: string; description: string; body: string; jsonLd: object; isEntry: boolean; takesMentions?: boolean },
+  page: { url: string; title: string; description: string; body: string; jsonLd: object; isEntry: boolean; takesMentions?: boolean; links?: string },
 ) {
   const fullTitle = `${page.title} — ${site.title}`;
   const set = (attribute: string, value: string) => ({ element: (el: RewriterElement) => void el.setAttribute(attribute, value) });
@@ -248,6 +252,7 @@ export function fillShell(
       element: (el) => void el.setInnerContent(JSON.stringify(page.jsonLd).replace(/</g, "\\u003c"), { html: true }),
     })
     .on("[data-post]", { element: (el) => void el.setInnerContent(page.body, { html: true }) });
+  if (page.links) r = r.on("head", { element: (el) => void el.append(page.links!, { html: true }) });
   // Only a permalink of the site's own posts takes webmentions; the shell's section names no target yet.
   r = page.takesMentions ?? page.isEntry
     ? r.on("[data-webmentions]", set("data-webmentions", page.url)).on('.webmentions input[name="target"]', set("value", page.url))
@@ -335,5 +340,6 @@ export async function servePosts(request: Request, env: Env): Promise<Response> 
       ...(view.categories.length ? { keywords: view.categories.join(", ") } : {}),
     },
     isEntry: true,
+    links: isListed(record) && isArticle(record) ? articleLinks(record, view.published) : "",
   });
 }

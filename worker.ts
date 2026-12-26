@@ -14,6 +14,7 @@ import { sendPostWebmentions } from "./worker/outbox";
 import { backfeedFediverse } from "./worker/backfeed";
 import { publishChangedTopics } from "./worker/publish";
 import { serveSite } from "./worker/site";
+import { publishArticles } from "./worker/standard-site";
 import { formResult, isFormSubmission } from "./worker/webmentions";
 
 // The Durable Objects this Worker serves (declared in `cloudflare.config.ts`,
@@ -150,6 +151,8 @@ export default {
       "webmention send": () => sendPostWebmentions(env),
       // Show fediverse replies, likes and boosts on the posts they answer.
       "fediverse backfeed": () => backfeedFediverse(env),
+      // Keep the Standard.site records of the articles equal to the posts.
+      "standard.site publish": () => publishArticles(env),
     };
     // Each job runs to completion whatever the other does; a failure is
     // logged, then rethrown so the invocation still reports it.
