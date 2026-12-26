@@ -64,7 +64,7 @@ as they are.
 | `/storage`, `/webauthn`, `/credentials`, `/xrpc` | None. In the catalog only | For tests only. Removed, unless DWK wants them |
 | Posts at `/posts/<slug>`, shown at once | The app pulls new posts into git, and they show after the next publish | A different way to publish. There are no public posts now |
 | Webmentions put in the page by the Worker | The app pulls them into git (`data/interactions/`) | The component on the page changes |
-| Standard.site records of the articles (cron) | The app writes them when it publishes | **One writer only.** In step 2 this stays, with the new owner sign-in in `authenticateOwner`. In step 3, disconnect here and leave the records, then let the app write them. Its record keys must follow [the key rule](https://github.com/davidwkeith/workers/blob/main/spec/packages/standard-site.md#records) first, and the publication must keep its key |
+| Standard.site records of the articles (cron) | The app writes them when it publishes | **One writer only.** DWK decided on December 26, 2026: the Worker writes them now, and Anglesite after the move. The app writes records only when it publishes, and only for the articles in the site's files. So it cannot write one for a Micropub post, which is in D1, until step 3 puts these posts in git. In step 2 the Worker stays the writer, with the new owner sign-in in `authenticateOwner`. In step 3, disconnect here and leave the records, then let the app write them. Its record keys must follow [the key rule](https://github.com/davidwkeith/workers/blob/main/spec/packages/standard-site.md#records) first, and the publication must keep its key |
 | Outgoing webmentions, fediverse replies on posts (cron) | The app does this, not a cron | It occurs when the app is open |
 
 ## Steps
