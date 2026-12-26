@@ -91,7 +91,7 @@ export const following: FeedFolder[] = [
     feeds: [
       { name: 'CrimethInc.', feed: 'https://crimethinc.com/feed', page: 'https://crimethinc.com/' },
       { name: 'Eater - All', feed: 'https://www.eater.com/rss/index.xml', page: 'https://www.eater.com/' },
-      { name: 'Edible San Francisco', feed: 'https://ediblesanfrancisco.com/feed/', page: 'https://ediblesanfrancisco.com/' },
+      { name: 'Edible San Francisco', feed: 'https://www.ediblesf.com/home?format=rss', page: 'https://www.ediblesf.com/' },
     ],
   },
   {
@@ -123,7 +123,7 @@ export const following: FeedFolder[] = [
   {
     folder: 'Tech',
     feeds: [
-      { name: 'Ars Technica', feed: 'http://feeds.arstechnica.com/arstechnica/index/', page: 'https://arstechnica.com/' },
+      { name: 'Ars Technica', feed: 'https://feeds.arstechnica.com/arstechnica/index/', page: 'https://arstechnica.com/' },
       { name: 'Building ActivityPub', feed: 'https://activitypub.ghost.org/rss/', page: 'https://activitypub.ghost.org/' },
       { name: 'Crazy Stupid Tech', feed: 'https://crazystupidtech.com/rss', page: 'https://crazystupidtech.com/' },
       { name: 'Disconnect', feed: 'https://www.disconnect.blog/feed', page: 'https://disconnect.blog/' },
@@ -137,7 +137,6 @@ export const following: FeedFolder[] = [
       { name: 'One Useful Thing', feed: 'https://www.oneusefulthing.org/feed', page: 'https://www.oneusefulthing.org/' },
       { name: 'Original Prusa 3D Printers', feed: 'https://blog.prusa3d.com/feed/', page: 'https://blog.prusa3d.com/' },
       { name: 'Simon Willison’s Weblog', feed: 'https://simonwillison.net/atom/everything/', page: 'https://simonwillison.net/' },
-      { name: 'Skeuomorphic Design: Lessons from Apple\'s Golden Era', feed: 'https://skeuomorphic.design/feed', page: 'https://skeuomorphic.design/' },
       { name: 'Swift.org', feed: 'https://www.swift.org/atom.xml', page: 'https://www.swift.org/' },
       { name: 'Techmeme', feed: 'https://www.techmeme.com/feed.xml', page: 'https://www.techmeme.com/' },
       { name: 'The Cloudflare Blog', feed: 'https://blog.cloudflare.com/rss/', page: 'https://blog.cloudflare.com/' },

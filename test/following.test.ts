@@ -44,8 +44,7 @@ describe("/.well-known/following.opml", () => {
     expect(new Set(feeds.map(({ feed }) => feed)).size).toBe(feeds.length);
     for (const { name, feed, page } of feeds) {
       expect(name).not.toBe("");
-      expect(new URL(feed).protocol).toMatch(/^https?:$/);
-      expect(new URL(page).protocol).toBe("https:");
+      for (const url of [feed, page]) expect(new URL(url).protocol).toBe("https:");
     }
   });
 });
