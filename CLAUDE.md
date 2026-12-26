@@ -19,9 +19,10 @@ DWK's home page: projects, posts, and a CV, plus the IndieWeb and fediverse endp
 - `npm run build` — Production build (outputs to `dist/`), including SRI hashing and security.txt signing, then the Worker bundle (`.cloudflare/output/`)
 - `npm run dev:worker` — The whole Worker on the last build, with local D1, R2, Queues and Durable Objects
 - `npm run check` — TypeScript check (includes `test/`)
-- `npm test` — Build, then run the Vitest suite in `test/` inside workerd (`@cloudflare/vitest-plugin`, bindings from `cloudflare.config.ts`); CI runs `check` and `test` on every PR (`.github/workflows/test.yml`)
+- `npm test` — Run the tests of `scripts/` in Node, build, then run the Vitest suite in `test/` inside workerd (`@cloudflare/vitest-plugin`, bindings from `cloudflare.config.ts`); CI runs `check` and `test` on every PR (`.github/workflows/test.yml`)
 - `npm run preview` — Preview production build locally
 - `npm run deploy` — Build and deploy to the `dwk` Cloudflare Worker (static assets)
+- `node scripts/update-following.mjs [--dry-run]` — on DWK's Mac: update `src/data/following.ts` from the subscriptions in NetNewsWire and the shows played regularly in Apple Podcasts. It shows the changes and asks before it writes; a pull request publishes them. What must stay private is in `~/.config/dwk.io/following.json`, not in this repo, which is public
 - `ACTIVITYPUB_PUBLISH_TOKEN=… node scripts/refollow.mjs following_accounts.csv [--dry-run]` — after the Mastodon `Move`, re-follow from `/users/dwk` every account in the old account's Follows export (WebFinger, falling back to the old instance's lookup API). It skips accounts already in `/users/dwk/following` and ones a previous run sent a Follow to (`<csv>.sent.json`); `--resend` posts those again that the actor still lists as not accepted, so an account that was unfollowed since, or that rejected the follow, gets no new one
 
 ## Architecture
@@ -40,7 +41,7 @@ DWK's home page: projects, posts, and a CV, plus the IndieWeb and fediverse endp
 - `site.ts` — Site metadata (title, URL, social links, head links, identity endpoints)
 - `navigation.ts` — Nav menu items
 - `schema.ts` — Schema.org Person JSON-LD template
-- `following.ts` — The feeds that DWK follows, public at `/.well-known/following.opml` ([FollowSpec](https://followspec.org)). Add a feed only when DWK says that it can be public
+- `following.ts` — The feeds that DWK follows, public at `/.well-known/following.opml` ([FollowSpec](https://followspec.org)). `scripts/update-following.mjs` writes the list. Add a feed only when DWK says that it can be public
 - `cv.ts` — CV content for `/cv/`; its `headline` is also the intro on the home page
 
 **Layouts** (`src/layouts/`):
