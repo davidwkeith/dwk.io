@@ -7,7 +7,7 @@
     "dev:worker": "cf-wrangler dev",
     "preview": "astro preview",
     "check": "astro check",
-    "test": "astro build && vitest run",
+    "test": "node --test scripts/*.test.mjs && astro build && vitest run",
     "deploy": "cf deploy"
   },
   "keywords": [],
