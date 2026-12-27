@@ -394,6 +394,8 @@ export function remotestorage(env: Env): RemoteStorageConfig {
     // anonymous (public document reads only).
     authenticate: async (request) =>
       (await isOwner(env, request)) ? { scopes: parseScopes("*:rw"), subject: ownerWebId } : null,
+    // The package compares the subject with the account name, and the owner's is a WebID.
+    authorizeAccount: ({ subject }, account) => subject === ownerWebId && account === USERNAME,
     logger,
   };
 }
