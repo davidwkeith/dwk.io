@@ -36,6 +36,10 @@ const SECURITY_HEADERS = {
 function secure(original: Response) {
   if (original.status === 101 || (original as { webSocket?: unknown }).webSocket) return original;
   const res = new Response(original.body, original);
+  // @dwk/remotestorage sends only `sandbox` with a document. A browser applies both policies.
+  if (res.headers.get("content-security-policy") === "sandbox") {
+    res.headers.append("content-security-policy", SECURITY_HEADERS["Content-Security-Policy"]);
+  }
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
     if (!res.headers.has(name)) res.headers.set(name, value);
   }
