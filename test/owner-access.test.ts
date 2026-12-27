@@ -1,7 +1,7 @@
-// Who can use the owner's storage, passkey registration and credentials. Since 1.0.0
-// the packages refuse everyone when the site gives them no rule.
+// Who can use the owner's storage, register a passkey, and issue credentials. Since
+// 1.0.0 the packages refuse these calls when the site gives them no rule.
 import { createRemoteStorage } from "@dwk/remotestorage";
-import { env as testEnv } from "cloudflare:test";
+import { env as testEnv, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { ownerWebId, remotestorage } from "../worker/config";
 import type { Ctx, Env } from "../worker/env";
@@ -29,6 +29,16 @@ describe("the remoteStorage of the owner", () => {
     expect(res.status).toBe(200);
     expect(await res.text()).toBe("hello");
     expect(await status("/storage/dwk/notes/", { headers: owner })).toBe(200);
+  });
+
+  it("lets a public document run no script, load nothing and show in no frame", async () => {
+    const page = "https://dwk.io/storage/dwk/public/a.html";
+    const saved = await siteFetch(env)(page, { method: "PUT", body: "<p>Hi</p>", headers: { ...owner, "content-type": "text/html" } });
+    await saved.arrayBuffer();
+    expect(saved.status).toBe(201);
+    const res = await SELF.fetch(page);
+    expect(await res.text()).toBe("<p>Hi</p>");
+    expect(res.headers.get("content-security-policy")).toBe("sandbox, default-src 'none'; frame-ancestors 'none'");
   });
 
   it("refuses a request with no token or a wrong one", async () => {
@@ -72,7 +82,8 @@ describe("passkeys and credentials", () => {
   it("let only the owner issue a credential or change its status", async () => {
     for (const path of ["/credentials/issue", "/credentials/status"]) {
       expect(await status(path, post({}))).toBe(401);
-      expect(await status(path, post({}, owner))).not.toBe(401);
+      // The owner gets past the rule; the package then refuses the empty body.
+      expect(await status(path, post({}, owner))).toBe(400);
     }
   });
 });

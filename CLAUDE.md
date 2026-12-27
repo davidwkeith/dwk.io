@@ -178,7 +178,7 @@ Previews do not inherit production secrets. Set a Preview's own when you deploy 
 
 ## Testing
 
-- Unit tests import `worker/` modules directly; integration tests drive the whole Worker through `SELF.fetch` with local D1 seeded via the packages' own stores. Local D1 persists across tests, so call `resetD1()` (`test/reset.ts`) in `beforeEach`.
+- Unit tests import `worker/` modules directly; integration tests drive the whole Worker through `SELF.fetch` with local D1 seeded via the packages' own stores. Local D1 persists across tests, so call `resetD1()` (`test/reset.ts`) in `beforeEach`. It empties the tables and does not drop them: `webmention`, `micropub` and `mastodon-api` make their tables one time for each isolate. For the same reason, deploy again after you delete one of these tables from the live database.
 - Test secrets are fixed values in `miniflare.bindings` (`vitest.config.ts`: `TOKEN_SIGNING_KEY`, `INTROSPECTION_TOKEN`, `OIDC_SIGNING_KEY`); tests that need keypairs (`test/syndication.test.ts`) generate them and pass their own `env`. No secret file is needed, locally or in CI. The suite is hermetic: the plugin would otherwise fill the test `env` from a local `.dev.vars` or `.env` (GPG key and API token included), so `vitest.config.ts` turns `.env` loading off and blanks every key a `.dev.vars` defines.
 - `cloudflare:test` is typed by the minimal `test/cloudflare-test.d.ts`, not `@cloudflare/workers-types`: the real types make the `@dwk` packages' binding types disagree in `worker/env.ts`. `cf` installs that package, so `worker/cloudflare-workers.d.ts` replaces it with an untyped module.
 - Spy on `env.WEBSUB_QUEUE.send` (see `test/publish.test.ts`) so the hub's queue consumer doesn't fetch the real dwk.io.
