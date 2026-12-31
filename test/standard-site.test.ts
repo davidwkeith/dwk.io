@@ -2,13 +2,15 @@
 // its own tests; these are for what the site decides: which posts are articles,
 // who the owner is, and what the pages say.
 import { createMicropubStore } from "@dwk/micropub";
+import { documentRkey } from "@dwk/standard-site/records";
 import { env, SELF } from "cloudflare:test";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { site } from "../src/data/site";
+import { publication } from "../src/data/standard-site";
 import * as config from "../worker/config";
 import type { Ctx, Env } from "../worker/env";
 import { dispatch, findMount } from "../worker/mounts";
-import { articles, publishArticles, standardSite } from "../worker/standard-site";
+import { articles, postArticles, projectArticles, publishArticles, standardSite } from "../worker/standard-site";
 import { fakeAccess } from "./access";
 import { resetD1 } from "./reset";
 
@@ -21,12 +23,23 @@ const store = () => createMicropubStore(env);
 async function post(slug: string, properties: Record<string, unknown[]>) {
   await store().insertPost({ url: `https://dwk.io/posts/${slug}`, type: "h-entry", properties, now: 1_760_000_000 });
 }
-const paths = async () => (await articles(env as Env)).map((a) => a.path).sort();
+const paths = async () => (await postArticles(env as Env)).map((a) => a.path).sort();
 
 beforeEach(async () => {
   await resetD1();
   await store().init();
 });
+
+/** Each page's date is the one in its frontmatter. The keys come from Anglesite's code for the same rule. */
+const PROJECTS = {
+  "/anglesite/": ["2026-05-11T00:00:00.000Z", "3mljxqry2utc2"],
+  "/crontab-clock/": ["2021-10-27T04:49:24.215Z", "3ijdtcqz3myuk"],
+  "/fractionformatter/": ["2020-05-07T04:49:24.215Z", "3h72yhgzlvvjg"],
+  "/majordomo/": ["2026-04-06T00:00:00.000Z", "3mirxgktsr4gk"],
+  "/noodle/": ["2026-02-04T00:00:00.000Z", "3mdykyfq2yvbj"],
+  "/pulletsforever/": ["2002-12-23T04:49:24.215Z", "2xmhzxveu3m5c"],
+  "/specification-literacy/": ["2026-05-11T00:00:00.000Z", "3mljxqry25q6l"],
+} as const;
 
 describe("which posts are articles", () => {
   it("is a public post with a name", async () => {
@@ -38,7 +51,7 @@ describe("which posts are articles", () => {
     });
     await post("note", { content: ["A note"] });
     await post("empty-name", { name: [" "], content: ["A note"] });
-    expect(await articles(env as Env)).toEqual([
+    expect(await postArticles(env as Env)).toEqual([
       {
         path: "/posts/article",
         title: "An article",
@@ -54,9 +67,9 @@ describe("which posts are articles", () => {
   it("has the text of its HTML, with the words apart and the entities decoded", async () => {
     await post("article", {
       name: ["An article"],
-      content: [{ html: "<h2>One</h2><ul><li>Two &amp; three</li><li>it&#x2019;s &#8220;four&#8221;</li></ul><p>&amp;lt; five<br>six &#xD800;</p>" }],
+      content: [{ html: "<h2>One</h2><ul><li>Two &amp; three</li><li>it&#x2019;s &#8220;four&#8221;</li></ul><!-- <b>not</b> this --><p>&amp;lt; five<br>six &#xD800;</p>" }],
     });
-    const [article] = await articles(env as Env);
+    const [article] = await postArticles(env as Env);
     expect(article!.textContent).toBe("One Two & three it\u2019s \u201cfour\u201d &lt; five six &#xD800;");
     expect(article!.description).toBe(article!.textContent);
   });
@@ -166,7 +179,46 @@ describe("the owner's page", () => {
   });
 });
 
+describe("the project pages", () => {
+  it("are all articles, with a fixed address and date", async () => {
+    const projects = await projectArticles(env as Env);
+    // These records are in the account. If a key changes, the page gets another record, and the
+    // links to the old one stop. Anglesite must make the same keys (docs/anglesite-worker.md).
+    expect(Object.fromEntries(projects.map((p) => [p.path, [p.publishedAt, documentRkey(publication, p)]]))).toEqual(PROJECTS);
+    for (const project of projects) {
+      expect(project.title).toBeTruthy();
+      expect(project.description).toBeTruthy();
+      expect(project.textContent!.length).toBeGreaterThan(20);
+      expect(project.textContent).not.toMatch(/<|&\w+;/);
+    }
+  });
+
+  it("name their own record, at their canonical address", async () => {
+    for (const [path, [, rkey]] of Object.entries(PROJECTS)) {
+      const html = await (await SELF.fetch(`https://dwk.io${path}`)).text();
+      expect(html).toContain(`<link rel="canonical" href="https://dwk.io${path}">`);
+      expect(html).toContain(`<link rel="site.standard.document" href="at://${site.identity.atprotoDid}/site.standard.document/${rkey}">`);
+      expect(html.match(/rel="site\.standard\./g)).toHaveLength(2);
+    }
+  });
+
+  it("keep their records when the list cannot be read", async () => {
+    const ASSETS = { fetch: async () => new Response("Not found", { status: 404 }) };
+    await expect(publishArticles({ ...env, ASSETS } as unknown as Env)).rejects.toThrow("projects.json: 404");
+  });
+
+  it("have a list that is only for the Worker", async () => {
+    expect((await SELF.fetch("https://dwk.io/standard-site/projects.json")).status).toBe(404);
+  });
+});
+
 describe("the job", () => {
+  it("gets the project pages and the posts, because it deletes the record of all else", async () => {
+    await post("article", { name: ["An article"] });
+    await post("note", { content: ["A note"] });
+    expect((await articles(env as Env)).map((a) => a.path)).toEqual([...Object.keys(PROJECTS), "/posts/article"]);
+  });
+
   it("does nothing before the owner connects the account", async () => {
     await post("article", { name: ["An article"] });
     const fetch = vi.fn();

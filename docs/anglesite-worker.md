@@ -56,7 +56,10 @@ If one of them changes, the article gets a second record. So in step 3:
 2. Compare an article's address before and after the move. The Worker's posts are at `/posts/<slug>`,
    and Anglesite's pages end in a slash, as `/posts/<slug>/`. The path in the record must be the one
    of the page, so do not change the path in the record only. Compare the dates too: they must be the
-   same to the millisecond.
+   same to the millisecond. The project pages stay the same: Anglesite takes the path (`/<name>/`, with
+   the slash) and the `date` from the same files. `test/standard-site.test.ts` has their keys, made with
+   the code of Anglesite's template. The links in the pages come from this repo, so they prove nothing
+   about the app: compare the keys of the records that the app writes.
 3. If the address and the date stay the same, press **Disconnect, and leave the records** at `/auth/login?flow=standard-site`
    and leave the records. If one of them changes, delete all records there instead. Anglesite does not
    know the records of the Worker, so it cannot delete them later. The publication keeps its key in
