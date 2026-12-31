@@ -2,10 +2,7 @@ import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
 import { homeUrl, site } from '../data/site';
 import { schema } from '../data/schema';
-
-function escapeXml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
-}
+import { escapeXml } from '../lib/xml';
 
 export const GET: APIRoute = async () => {
   const projects = await getCollection('projects');
