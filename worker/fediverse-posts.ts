@@ -6,7 +6,7 @@ import { wantsActivityJson } from "@dwk/activitypub";
 import { schema } from "../src/data/schema";
 import { site } from "../src/data/site";
 import type { Ctx, Env } from "./env";
-import { escapeHtml, formatDate, httpUrl, timeTag } from "./html";
+import { escapeHtml, formatDate, httpUrl, textOf, timeTag } from "./html";
 import { fillShell, SHELL_PATH } from "./posts";
 
 type Handler = (request: Request, env: Env, ctx: Ctx) => Promise<Response>;
@@ -38,21 +38,6 @@ const string = (value: unknown) => (typeof value === "string" && value.trim() ? 
 function date(value: unknown) {
   const parsed = new Date(string(value) ?? NaN);
   return Number.isNaN(parsed.getTime()) ? undefined : parsed;
-}
-
-/** The text of a post's HTML, on one line, for the title and the description. */
-function textOf(html: string) {
-  return html
-    .replace(/<br\s*\/?>|<\/p>/gi, " ")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 // `@dwk/activitypub` starts a quote with the link to the quoted post, for apps that do not show quotes.

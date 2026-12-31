@@ -60,7 +60,9 @@ If one of them changes, the article gets a second record. So in step 3:
 3. If the address and the date stay the same, press **Disconnect, and leave the records** at `/auth/login?flow=standard-site`
    and leave the records. If one of them changes, delete all records there instead. Anglesite does not
    know the records of the Worker, so it cannot delete them later. The publication keeps its key in
-   both cases.
+   both cases. After **Delete all records of this site, then disconnect**, wait until the page says **No account is connected**: the
+   Worker deletes a few records every 15 minutes, and the publication's record is one of them. If you
+   continue too soon, the Worker can delete the one that Anglesite wrote.
 4. Only then connect the Bluesky account in Anglesite, and publish. Its setting **Publish posts to the
    Atmosphere** is on from the start, so a publish before that would give two writers.
 

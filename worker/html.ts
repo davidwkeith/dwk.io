@@ -30,6 +30,25 @@ export function escapeHtml(value: string) {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+/** After the end of one of these, the next text is a new line on the page. */
+const BLOCK_END = /<(?:br|hr)\b[^>]*>|<\/(?:address|article|aside|blockquote|dd|div|dl|dt|figcaption|figure|h[1-6]|li|ol|p|pre|section|table|td|th|tr|ul)>/gi;
+
+/** The text of a post's HTML, on one line. It is plain text: escape it before it goes into a page. */
+export function textOf(html: string) {
+  return html
+    .replace(BLOCK_END, " ")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z]+));/gi, (entity, decimal?: string, hex?: string, name?: string) => {
+      if (name) return ENTITIES[name.toLowerCase()] ?? entity;
+      const code = decimal ? parseInt(decimal, 10) : parseInt(hex!, 16);
+      // Not a character: too large, or half of a pair.
+      return code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? entity : String.fromCodePoint(code);
+    })
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /** `value` when it is an absolute http(s) URL, else undefined: never emit a `javascript:` href. */
 export function httpUrl(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;

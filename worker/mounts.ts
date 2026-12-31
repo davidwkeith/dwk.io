@@ -204,7 +204,17 @@ export const mounts: readonly Mount[] = [
       url.pathname === verificationPath(publication) ||
       prefix(BASE_PATH)(url) ||
       (url.pathname === authPath(auth.login) && url.searchParams.get("flow") === FLOW),
-    create: (env) => createStandardSite(standardSite(env)),
+    create: (env) => {
+      const handler = createStandardSite(standardSite(env));
+      // A Preview shares the production D1 database, and one with another TOKEN_SIGNING_KEY
+      // would replace the client key there. Only the site's own host reads or writes it.
+      return async (request, env, ctx) => {
+        const url = new URL(request.url);
+        return url.origin === site.url || url.pathname === verificationPath(publication)
+          ? handler(request, env, ctx)
+          : new Response("Only the site itself connects an account.", { status: 404 });
+      };
+    },
     requires: SIGNING,
   },
   {

@@ -7,7 +7,7 @@ import { schema } from "../src/data/schema";
 import { site } from "../src/data/site";
 import { articleLinks, isArticle } from "./articles";
 import type { Env } from "./env";
-import { escapeHtml, httpUrl, rewriter, timeTag, type RewriterElement } from "./html";
+import { escapeHtml, httpUrl, rewriter, textOf, timeTag, type RewriterElement } from "./html";
 
 export const POSTS_PATH = "/posts/";
 export const SHELL_PATH = "/post-shell/";
@@ -52,8 +52,9 @@ function strings(props: Props, key: string): string[] {
   return (props[key] ?? []).flatMap((v) => {
     if (typeof v === "string") return [v];
     // An embedded h-cite/h-card names its URL in `properties.url`, or `value`.
-    const obj = v as { value?: unknown; properties?: { url?: unknown[] } };
-    const url = obj.properties?.url?.[0] ?? obj.value;
+    // A client can also send `null`, which names nothing.
+    const obj = v as { value?: unknown; properties?: { url?: unknown[] } } | null;
+    const url = obj?.properties?.url?.[0] ?? obj?.value;
     return typeof url === "string" ? [url] : [];
   });
 }
@@ -77,7 +78,7 @@ function contentOf(props: Props): { html: string; text: string } {
   const text = typeof value === "string" ? value : "";
   // The owner's own HTML, from an IndieAuth-authorized Micropub client; the
   // CSP still keeps any script in it from running.
-  return { html: typeof html === "string" ? html : textToHtml(text), text: text || (typeof html === "string" ? html.replace(/<[^>]*>/g, "") : "") };
+  return { html: typeof html === "string" ? html : textToHtml(text), text: text || (typeof html === "string" ? textOf(html) : "") };
 }
 
 function publishedOf(record: PostRecord) {
@@ -147,7 +148,7 @@ export function viewOf(record: PostRecord): PostView {
 function photosHtml(props: Props) {
   return (props.photo ?? [])
     .map((p) => {
-      const { value, alt } = (typeof p === "string" ? { value: p } : p) as { value?: unknown; alt?: unknown };
+      const { value, alt } = (typeof p === "string" ? { value: p } : (p ?? {})) as { value?: unknown; alt?: unknown };
       const src = httpUrl(value);
       if (!src) return "";
       const altText = escapeHtml(typeof alt === "string" ? alt : "");

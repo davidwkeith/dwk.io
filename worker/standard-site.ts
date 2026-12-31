@@ -53,6 +53,8 @@ export function standardSite(env: Env): StandardSiteConfig {
         return new Uint8Array(await response.arrayBuffer());
       },
     },
+    // A change costs two D1 queries, and the cron's jobs share one invocation's limit.
+    maxWritesPerRun: 3,
     logger: config.logger,
   };
 }

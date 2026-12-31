@@ -51,6 +51,23 @@ describe("which posts are articles", () => {
     ]);
   });
 
+  it("has the text of its HTML, with the words apart and the entities decoded", async () => {
+    await post("article", {
+      name: ["An article"],
+      content: [{ html: "<h2>One</h2><ul><li>Two &amp; three</li><li>it&#x2019;s &#8220;four&#8221;</li></ul><p>&amp;lt; five<br>six &#xD800;</p>" }],
+    });
+    const [article] = await articles(env as Env);
+    expect(article!.textContent).toBe("One Two & three it\u2019s \u201cfour\u201d &lt; five six &#xD800;");
+    expect(article!.description).toBe(article!.textContent);
+  });
+
+  it("stays in the list when a property has no value", async () => {
+    await post("article", { name: ["An article"], category: ["web", null], photo: [null] });
+    await post("other", { name: ["Other"] });
+    expect(await paths()).toEqual(["/posts/article", "/posts/other"]);
+    expect((await SELF.fetch("https://dwk.io/posts/article")).status).toBe(200);
+  });
+
   it("is never a post that is not for everyone", async () => {
     const name = ["Secret"];
     await post("draft", { name, "post-status": ["draft"] });
@@ -123,6 +140,23 @@ describe("the owner's page", () => {
     const page = await send(PAGE, { headers: await access.headers(config.owner.email) });
     expect(page.status).toBe(200);
     expect(await page.text()).toContain("No account is connected");
+  });
+
+  it("leaves the client key of the site alone on every other host", async () => {
+    const METADATA = "/standard-site/client-metadata.json";
+    const keyOf = async () => JSON.stringify(await (await send(`https://dwk.io${METADATA}`)).json());
+    const before = await keyOf();
+    // A Preview has the same database, and can have another secret.
+    const preview = { ...env, TOKEN_SIGNING_KEY: "another-secret-of-a-preview-0123456789" } as unknown as Env;
+    const PREVIEW = "https://branch-dwk.example.workers.dev";
+    const headers = await access.headers(config.owner.email);
+    for (const path of [METADATA, "/standard-site/callback", "/auth/login?flow=standard-site"]) {
+      const url = new URL(path, PREVIEW);
+      expect((await dispatch(findMount(url)!, new Request(url, { headers }), preview, ctx)).status).toBe(404);
+    }
+    const wellKnown = new URL("/.well-known/site.standard.publication", PREVIEW);
+    expect((await dispatch(findMount(wellKnown)!, new Request(wellKnown), preview, ctx)).status).toBe(200);
+    expect(await keyOf()).toBe(before);
   });
 
   it("leaves the other sign-ins on the same path alone", () => {
