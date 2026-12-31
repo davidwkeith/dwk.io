@@ -65,6 +65,25 @@ describe("the remoteStorage of the owner", () => {
   });
 });
 
+describe("the pod of the owner", () => {
+  it("lets a public file run no script, load nothing and show in no frame", async () => {
+    const page = "https://dwk.io/pod/public.html";
+    const save = async (url: string, type: string, body: string) => {
+      const res = await siteFetch(env)(url, { method: "PUT", body, headers: { ...owner, "content-type": type } });
+      await res.arrayBuffer();
+      return res.status;
+    };
+    expect(await save(page, "text/html", "<p>Hi</p>")).toBe(201);
+    const rule = `@prefix acl: <http://www.w3.org/ns/auth/acl#> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+<#public> a acl:Authorization ; acl:accessTo <${page}> ; acl:agentClass foaf:Agent ; acl:mode acl:Read .`;
+    expect(await save(`${page}.acl`, "text/turtle", rule)).toBe(201);
+    const res = await SELF.fetch(page);
+    expect(await res.text()).toBe("<p>Hi</p>");
+    expect(res.headers.get("content-security-policy")).toBe("sandbox, default-src 'none'; frame-ancestors 'none'");
+  });
+});
+
 describe("passkeys and credentials", () => {
   const post = (body: unknown, headers = {}) => ({
     method: "POST",

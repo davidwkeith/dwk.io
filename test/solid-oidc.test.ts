@@ -4,7 +4,7 @@
 // issuer, and the pod accepting the provider's DPoP-bound tokens.
 import { generateSigningJwk, importSigningKey, mintAccessToken, type Jwk } from "@dwk/solid-oidc";
 import { env, SELF } from "cloudflare:test";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as config from "../worker/config";
 import { signConsent, verifyLoginRequest } from "../worker/login";
 
@@ -62,6 +62,17 @@ const put = async (url: string, token: string, key: Awaited<ReturnType<typeof dp
   });
 
 describe("Solid-OIDC provider", () => {
+  // The provider looks for the Client ID Document of an app. This one has none.
+  beforeAll(() => {
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url === "https://app.example/id") return new Response(null, { status: 404 });
+      throw new TypeError(`no network in tests: ${url}`);
+    });
+  });
+
+  afterAll(() => vi.unstubAllGlobals());
+
   it("serves discovery at the site origin, readable cross-origin", async () => {
     const res = await SELF.fetch(config.oidc.discovery, { headers: { origin: "https://app.example" } });
     expect(res.status).toBe(200);
@@ -129,6 +140,20 @@ describe("Solid-OIDC provider", () => {
     });
     expect(token.status, await token.clone().text()).toBe(200);
     expect(await token.json()).toMatchObject({ token_type: "DPoP" });
+  });
+
+  it("sends an app without a document only to its own origin", async () => {
+    const query = new URLSearchParams({
+      response_type: "code",
+      client_id: "https://app.example/id",
+      redirect_uri: "https://other.example/callback",
+      scope: "openid webid",
+      code_challenge: await sha256("a-pkce-code-verifier-of-at-least-43-characters"),
+      code_challenge_method: "S256",
+    });
+    const res = await SELF.fetch(`${config.oidc.authorize}?${query}`, { redirect: "manual" });
+    expect(res.status).toBe(400);
+    expect(res.headers.get("location")).toBeNull();
   });
 
   it("is named as the issuer in the WebID profile, which names the pod", async () => {
