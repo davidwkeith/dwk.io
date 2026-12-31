@@ -16,18 +16,22 @@ import { createMicrosub } from "@dwk/microsub";
 import { createRemoteStorage } from "@dwk/remotestorage";
 import { createSolidOidc } from "@dwk/solid-oidc";
 import { createSolidPod, createSolidPodWebdav, createSolidPodWebdavCredentials } from "@dwk/solid-pod";
+import { createStandardSite } from "@dwk/standard-site";
+import { verificationPath } from "@dwk/standard-site/records";
 import { createVc } from "@dwk/vc";
 import { createWebAuthn } from "@dwk/webauthn";
 import { createWebfinger } from "@dwk/webfinger";
 import { createWebmention } from "@dwk/webmention";
 import { createWebSub } from "@dwk/websub";
 import { site } from "../src/data/site";
+import { publication } from "../src/data/standard-site";
 import * as config from "./config";
 import type { Ctx, Env } from "./env";
 import { withPostPages } from "./fediverse-posts";
 import { handleLogin } from "./login";
 import { adminInit, isOwner, webmentionSend } from "./owner";
 import { serveSite } from "./site";
+import { BASE_PATH, FLOW, standardSite } from "./standard-site";
 
 export type Handler = (request: Request, env: Env, ctx: Ctx) => Promise<Response>;
 
@@ -190,6 +194,27 @@ export const mounts: readonly Mount[] = [
         actor: env.ACTOR,
         ...config.remoteInteraction(env),
       }),
+    requires: SIGNING,
+  },
+  {
+    // Articles as Standard.site records. The owner's page, to connect the Bluesky
+    // account, is on the login path, behind Cloudflare Access.
+    name: "@dwk/standard-site",
+    matches: (url) =>
+      url.pathname === verificationPath(publication) ||
+      prefix(BASE_PATH)(url) ||
+      (url.pathname === authPath(auth.login) && url.searchParams.get("flow") === FLOW),
+    create: (env) => {
+      const handler = createStandardSite(standardSite(env));
+      // A Preview shares the production D1 database, and one with another TOKEN_SIGNING_KEY
+      // would replace the client key there. Only the site's own host reads or writes it.
+      return async (request, env, ctx) => {
+        const url = new URL(request.url);
+        return url.origin === site.url || url.pathname === verificationPath(publication)
+          ? handler(request, env, ctx)
+          : new Response("Only the site itself connects an account.", { status: 404 });
+      };
+    },
     requires: SIGNING,
   },
   {

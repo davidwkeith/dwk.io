@@ -7,6 +7,10 @@ const TABLES = [
   [env.WEBMENTION_INBOX!, "webmentions_sent"],
   [env.MICROPUB_DB, "dwk_webmention_outbox"],
   [env.WEBSUB_DB, "dwk_websub_published"],
+  [env.AUTH_DB, "standard_site_clients"],
+  [env.AUTH_DB, "standard_site_pending"],
+  [env.AUTH_DB, "standard_site_connections"],
+  [env.AUTH_DB, "standard_site_records"],
 ] as const;
 
 /**
