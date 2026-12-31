@@ -3,6 +3,13 @@ import { site } from '../data/site';
 import { getCollection } from 'astro:content';
 import { navigation } from '../data/navigation';
 
+interface Props {
+  /** The element of the site's name. The sign-in pages have an `<h1>` of their own. */
+  titleTag?: 'h1' | 'p';
+}
+
+const { titleTag: Title = 'h1' } = Astro.props;
+
 // The home page shows the photo in its h-card, so the header leaves it out there.
 const path = Astro.url.pathname;
 const isHome = path === '/';
@@ -15,12 +22,12 @@ const current =
 ---
 
 <header>
-  <h1>
+  <Title class="site-title">
     <a href="/" class="hero-image">
       {!isHome && <img src={site.logo.src} alt="" width="64" height="64" loading="eager" fetchpriority="high">}
       <span>{site.title}</span>
     </a>
-  </h1>
+  </Title>
   <nav aria-label="Site">
     <ul class="nav">
       {navigation.map(item => (
@@ -46,11 +53,13 @@ const current =
     text-align: center;
   }
 
-  h1 {
+  .site-title {
     margin: 0;
     padding: 0;
     border-bottom: none;
     font-size: 2.5rem;
+    font-weight: bold;
+    line-height: normal;
     text-transform: uppercase;
     letter-spacing: 0.2em;
   }
@@ -94,12 +103,12 @@ const current =
   }
 
   @media (max-width: 40em) {
-    h1 {
+    .site-title {
       font-size: 1.5rem;
       letter-spacing: 0.08em;
     }
 
-    h1 img {
+    .site-title img {
       width: 40px;
       height: 40px;
     }
