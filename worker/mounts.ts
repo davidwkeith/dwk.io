@@ -30,6 +30,7 @@ import type { Ctx, Env } from "./env";
 import { withPostPages } from "./fediverse-posts";
 import { handleLogin } from "./login";
 import { adminInit, isOwner, webmentionSend } from "./owner";
+import { withSiteLook } from "./sign-in-look";
 import { serveSite } from "./site";
 import { BASE_PATH, FLOW, standardSite } from "./standard-site";
 
@@ -348,5 +349,7 @@ export async function dispatch(mount: Mount, request: Request, env: Env, ctx: Ct
     }
     handlers.set(mount.name, handler);
   }
-  return handler(request, env, ctx);
+  const response = await handler(request, env, ctx);
+  // Three mounts share the login path; all their pages get the site's look.
+  return new URL(request.url).pathname === authPath(auth.login) ? withSiteLook(request, env, response) : response;
 }

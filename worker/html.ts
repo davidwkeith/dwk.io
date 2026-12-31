@@ -9,6 +9,7 @@ export interface RewriterElement {
   removeAttribute(name: string): RewriterElement;
   setInnerContent(content: string, options?: { html: boolean }): RewriterElement;
   append(content: string, options?: { html: boolean }): RewriterElement;
+  prepend(content: string, options?: { html: boolean }): RewriterElement;
   before(content: string, options?: { html: boolean }): RewriterElement;
   remove(): RewriterElement;
 }

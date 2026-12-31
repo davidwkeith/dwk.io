@@ -8,15 +8,16 @@ import { site } from "../src/data/site";
 import { articleLinks, isArticle } from "./articles";
 import type { Env } from "./env";
 import { escapeHtml, httpUrl, rewriter, textOf, timeTag, type RewriterElement } from "./html";
+import { AUTH_SHELL_PATH } from "./sign-in-look";
 
 export const POSTS_PATH = "/posts/";
 export const SHELL_PATH = "/post-shell/";
 /** How many posts the `/posts/` index and the feeds show. */
 const LIST_LIMIT = 50;
 
-/** The shell is not a page of its own, with or without its trailing slash. */
+/** A shell is not a page of its own, with or without its trailing slash. */
 export function isShellPath(pathname: string) {
-  return pathname === SHELL_PATH.slice(0, -1) || pathname.startsWith(SHELL_PATH);
+  return [SHELL_PATH, AUTH_SHELL_PATH].some((shell) => pathname === shell.slice(0, -1) || pathname.startsWith(shell));
 }
 
 function slugify(value: string) {
