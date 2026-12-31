@@ -327,9 +327,10 @@ export function solidOidc(env: Env): SolidOidcConfig {
     issuer: oidc.issuer,
     mountPath: oidc.mountPath,
     signingKey: JSON.parse(requireSecret(env, "OIDC_SIGNING_KEY")) as Jwk,
-    // Same Access-guarded login again, under its own flow name. The package
-    // checks only that redirect_uri is an absolute URL, so the consent page,
-    // which shows the client and where it redirects, is the gate.
+    // Same Access-guarded login again, under its own flow name. The package has
+    // checked that the client's Client ID Document lists the redirect_uri, or,
+    // without a document, that it is on the client's own origin. Who the client is
+    // stays the owner's decision, so the consent page shows it and its redirect.
     async approveAuthorization(req, httpRequest) {
       const url = new URL(httpRequest.url);
       const grant: GrantRequest = {
