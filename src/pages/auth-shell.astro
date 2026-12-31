@@ -1,24 +1,20 @@
 ---
-// The frame of the owner's pages at /auth/login. worker/auth-frame.ts puts what
-// this page adds to <head>, and what is around [data-page], into the HTML of
-// worker/login.ts and of the @dwk packages; the Worker answers 404 for this page
-// itself. Those pages approve access to the site, so there is no script here, and
-// nothing from another host (the footer has the Green Web badge). Each page brings
-// its own charset, viewport, title and <h1>.
+// The look of the owner's pages at /auth/login, after the design of Anglesite's
+// sign-in pages. worker/sign-in-look.ts puts the <head> and the <main> of this page
+// into the HTML of worker/login.ts and of the @dwk packages; the Worker answers 404
+// for this page itself. Those pages approve access to the site, so they have no
+// header, footer or script, and load nothing from another host. Each page brings its
+// own charset, viewport, title and <h1>.
 import '../styles/global.css';
-import Header from '../components/Header.astro';
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
-    <link rel="icon" href="/favicon.ico" sizes="32x32">
-    <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+    <link rel="icon" type="image/webp" href="/img/anglesite-icon.webp">
   </head>
   <body>
-    <a href="#main-content" class="skip-link">Skip to main content</a>
-    <Header titleTag="p" />
-    <main id="main-content"><div data-page></div></main>
+    <main><img class="anglesite-icon" src="/img/anglesite-icon.webp" width="64" height="64" alt="Anglesite"><div data-page></div></main>
   </body>
 </html>
 
@@ -28,13 +24,32 @@ import Header from '../components/Header.astro';
     color-scheme: light dark;
   }
 
+  /* One narrow column. With no header, the padding of the body is the space around <main>. */
+  @media (min-width: 40em) {
+    body {
+      max-width: 34rem;
+    }
+
+    main {
+      margin: 0;
+    }
+  }
+
   /* Addresses and scopes can be long, and have no spaces. */
   main {
     overflow-wrap: anywhere;
   }
 
+  .anglesite-icon {
+    display: block;
+    width: 64px;
+    height: 64px;
+    margin-bottom: 1rem;
+  }
+
   /* The size of the first heading in the other pages' <main>, an <h2>. */
   main h1 {
+    margin-top: 0;
     font-size: 1.5em;
   }
 

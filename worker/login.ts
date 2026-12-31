@@ -199,7 +199,7 @@ function formActionFor(redirectUri: string) {
   return BROWSER_SCHEMES.has(protocol) ? "'self'" : `'self' ${protocol}`;
 }
 
-/** A plain page: worker/auth-frame.ts adds the site's look. */
+/** A plain page: worker/sign-in-look.ts adds the site's look. */
 function page(title: string, body: string, status: number, formAction: string) {
   return new Response(
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title></head><body>${body}</body></html>`,

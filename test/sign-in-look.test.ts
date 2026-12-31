@@ -1,17 +1,17 @@
-// The site's look on the owner's pages at /auth/login (worker/auth-frame.ts). The
+// The site's look on the owner's pages at /auth/login (worker/sign-in-look.ts). The
 // pages approve access to the site, so these tests are mostly for what stays out.
 import { env as testEnv, SELF } from "cloudflare:test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as config from "../worker/config";
-import { withAuthFrame } from "../worker/auth-frame";
 import type { Ctx, Env } from "../worker/env";
 import { signLoginRequest } from "../worker/login";
 import { dispatch, findMount } from "../worker/mounts";
 import { withObjects } from "../worker/objects";
+import { withSiteLook } from "../worker/sign-in-look";
 import { fakeAccess } from "./access";
 
 const LOGIN = config.auth.login;
-const FRAME = "; style-src 'self'; img-src 'self'";
+const LOOK = "; style-src 'self'; img-src 'self'";
 const profile = "https://social.example/@alice";
 const alice = "https://social.example/users/alice";
 const env = { ...withObjects(testEnv), ACTIVITYPUB_PUBLIC_KEY_PEM: "test-pem" } as Env;
@@ -54,22 +54,23 @@ describe("the look of the site", () => {
     expect(page.status).toBe(status);
     const html = await page.text();
 
-    // The site's stylesheets, as the build wrote them, and its header around the content.
-    const home = await (await SELF.fetch("https://dwk.io/cv/")).text();
+    // The site's stylesheet, as the build wrote it, and its icon and <main> around the content.
+    const cv = await (await SELF.fetch("https://dwk.io/cv/")).text();
     const styles = (text: string) => [...text.matchAll(/<link[^>]*rel="stylesheet"[^>]*>/g)].map(([link]) => link);
-    expect(styles(home)[0]).toContain("integrity=");
-    expect(styles(html)).toEqual(expect.arrayContaining([styles(home)[0]]));
-    expect(html).toMatch(/<body>\s*<a href="#main-content"[\s\S]*<nav aria-label="Site"[\s\S]*<main id="main-content">\s*<h1>[\s\S]*<\/main>\s*<\/body>/);
+    expect(styles(cv)[0]).toContain("integrity=");
+    expect(styles(html)[0]).toBe(styles(cv)[0]);
+    expect(styles(html)).toHaveLength(2);
+    expect(html).toMatch(/<body>\s*<main>\s*<img class="anglesite-icon"[^>]* alt="Anglesite">\s*<h1>[\s\S]*<\/main>\s*<\/body>/);
     // One <h1>, the page's own: the script of the follow page writes the answer there.
     expect([...html.matchAll(/<h1[^>]*>([^<]*)/g)].map(([, text]) => text)).toEqual([title]);
 
-    // No script, no inline style, nothing from another host.
-    expect(html).not.toMatch(/<script|<style| style=|<iframe|<base/);
+    // No header or footer, no script or inline style, and no other host.
+    expect(html).not.toMatch(/<header|<nav|<footer|<script|<style| style=|<iframe|<base/);
     for (const [, url] of html.matchAll(/<(?:link|img)[^>]* (?:href|src)="([^"]*)"/g)) expect(url).toMatch(/^\/(?!\/)/);
 
     const policy = page.headers.get("content-security-policy")!;
     expect(policy).toMatch(/^default-src 'none'; /);
-    expect(policy.endsWith(FRAME)).toBe(true);
+    expect(policy.endsWith(LOOK)).toBe(true);
     expect(policy).toContain("frame-ancestors 'none'");
     expect(policy).toContain("base-uri 'none'");
     expect(policy).not.toContain("script-src");
@@ -87,13 +88,13 @@ describe("the look of the site", () => {
     const own = "default-src 'none'; style-src 'none'; script-src 'nonce-x'; connect-src 'self'; form-action 'self'";
     const body = `<!doctype html><html lang="en"><head><meta http-equiv="refresh" content="0;url=https://a.example/"><title>T</title></head><body><h1>T</h1><script nonce="x">1</script></body></html>`;
     const page = new Response(body, { headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": own, "set-cookie": "a=b" } });
-    const framed = await withAuthFrame(page, new Request(LOGIN), env);
+    const framed = await withSiteLook(new Request(LOGIN), env, page);
     // A browser reads only the first style-src.
-    expect(framed.headers.get("content-security-policy")).toBe(own + FRAME);
+    expect(framed.headers.get("content-security-policy")).toBe(own + LOOK);
     expect(framed.headers.get("set-cookie")).toBe("a=b");
     const html = await framed.text();
     expect(html).toContain(`<meta http-equiv="refresh" content="0;url=https://a.example/"><title>T</title>`);
-    expect(html).toMatch(/<main id="main-content"><h1>T<\/h1><script nonce="x">1<\/script><\/main>/);
+    expect(html).toMatch(/<main><img [^>]*><h1>T<\/h1><script nonce="x">1<\/script><\/main>/);
   });
 
   it("leaves redirects and other answers alone", async () => {
@@ -101,6 +102,22 @@ describe("the look of the site", () => {
     expect(await json.json()).toEqual({ following: false, requested: false });
     expect(json.headers.has("x-robots-tag")).toBe(false);
     expect((await send(LOGIN, { method: "PUT", headers })).status).toBe(405);
+  });
+
+  it("is on an error that answers a form as text, for a browser only", async () => {
+    const url = `${LOGIN}?flow=standard-site`;
+    const form = (accept: string) => ({ method: "POST", headers: { ...headers, origin: "https://dwk.io", accept }, body: new URLSearchParams({ action: "<b>" }) });
+    const page = await send(url, form("text/html,*/*;q=0.8"));
+    expect(page.status).toBe(400);
+    expect(page.headers.get("content-security-policy")).toBe(`default-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'${LOOK}`);
+    expect(await page.text()).toContain("<h1>Unknown action</h1><p>Go back");
+    const text = await send(url, form("*/*"));
+    expect(text.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(await text.text()).toBe("Unknown action");
+
+    const post = new Request(url, { method: "POST", headers: { accept: "text/html" } });
+    const hostile = await withSiteLook(post, env, new Response("<script>1</script>", { status: 500, headers: { "content-type": "text/plain" } }));
+    expect(await hostile.text()).toContain("<h1>&lt;script&gt;1&lt;/script&gt;</h1>");
   });
 
   it("is not needed to sign in", async () => {

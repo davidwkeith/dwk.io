@@ -6,9 +6,9 @@ import { createMicropubStore, MAX_LIMIT, type GeneratePostUrl, type PostRecord }
 import { schema } from "../src/data/schema";
 import { site } from "../src/data/site";
 import { articleLinks, isArticle } from "./articles";
-import { AUTH_SHELL_PATH } from "./auth-frame";
 import type { Env } from "./env";
 import { escapeHtml, httpUrl, rewriter, textOf, timeTag, type RewriterElement } from "./html";
+import { AUTH_SHELL_PATH } from "./sign-in-look";
 
 export const POSTS_PATH = "/posts/";
 export const SHELL_PATH = "/post-shell/";

@@ -75,7 +75,7 @@ If one of them changes, the article gets a second record. So in step 3:
 | `/inbox` (shared inbox) | Messages from visitors | **Blocks the move** |
 | `/authorize_interaction` | None | Removed. A follow, reply, like or boost from another site's page stops |
 | `/auth/{authorize,token,revocation}` | `/authorize`, `/token`, `/revocation` | Apps must sign in again. Update the links in `src/data/site.ts` |
-| `/auth/login` with Cloudflare Access | A page that asks for the owner's password (`INDIEAUTH_OWNER_PASSWORD`) | A different way to sign in. Keep the site's look, which `worker/auth-frame.ts` gives these pages now |
+| `/auth/login` with Cloudflare Access | A page that asks for the owner's password (`INDIEAUTH_OWNER_PASSWORD`) | A different way to sign in. Its pages have the same look, from the template's `sign-in-look.ts` ([#2939](https://github.com/Anglesite/Anglesite/pull/2939)): remove `worker/sign-in-look.ts` and `src/pages/auth-shell.astro` here |
 | `/auth/introspect` | None | Removed |
 | `/micropub`, `/media` | The same, but it accepts only DPoP tokens | **Blocks the move** for apps such as Quill, which use Bearer tokens |
 | `/microsub` | The same, but only DPoP tokens. It polls each hour, not each 15 minutes | As for Micropub |
