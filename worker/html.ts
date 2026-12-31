@@ -38,6 +38,7 @@ const BLOCK_END = /<(?:br|hr)\b[^>]*>|<\/(?:address|article|aside|blockquote|dd|
 /** The text of a post's HTML, on one line. It is plain text: escape it before it goes into a page. */
 export function textOf(html: string) {
   return html
+    .replace(/<!--[^]*?-->/g, "")
     .replace(BLOCK_END, " ")
     .replace(/<[^>]*>/g, "")
     .replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z]+));/gi, (entity, decimal?: string, hex?: string, name?: string) => {

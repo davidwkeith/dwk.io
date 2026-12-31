@@ -10,7 +10,7 @@ import { publication } from "../src/data/standard-site";
 import * as config from "../worker/config";
 import type { Ctx, Env } from "../worker/env";
 import { dispatch, findMount } from "../worker/mounts";
-import { postArticles, projectArticles, publishArticles, standardSite } from "../worker/standard-site";
+import { articles, postArticles, projectArticles, publishArticles, standardSite } from "../worker/standard-site";
 import { fakeAccess } from "./access";
 import { resetD1 } from "./reset";
 
@@ -67,7 +67,7 @@ describe("which posts are articles", () => {
   it("has the text of its HTML, with the words apart and the entities decoded", async () => {
     await post("article", {
       name: ["An article"],
-      content: [{ html: "<h2>One</h2><ul><li>Two &amp; three</li><li>it&#x2019;s &#8220;four&#8221;</li></ul><p>&amp;lt; five<br>six &#xD800;</p>" }],
+      content: [{ html: "<h2>One</h2><ul><li>Two &amp; three</li><li>it&#x2019;s &#8220;four&#8221;</li></ul><!-- <b>not</b> this --><p>&amp;lt; five<br>six &#xD800;</p>" }],
     });
     const [article] = await postArticles(env as Env);
     expect(article!.textContent).toBe("One Two & three it\u2019s \u201cfour\u201d &lt; five six &#xD800;");
@@ -213,6 +213,12 @@ describe("the project pages", () => {
 });
 
 describe("the job", () => {
+  it("gets the project pages and the posts, because it deletes the record of all else", async () => {
+    await post("article", { name: ["An article"] });
+    await post("note", { content: ["A note"] });
+    expect((await articles(env as Env)).map((a) => a.path)).toEqual([...Object.keys(PROJECTS), "/posts/article"]);
+  });
+
   it("does nothing before the owner connects the account", async () => {
     await post("article", { name: ["An article"] });
     const fetch = vi.fn();

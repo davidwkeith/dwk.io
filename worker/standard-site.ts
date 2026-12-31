@@ -69,9 +69,13 @@ export function standardSite(env: Env): StandardSiteConfig {
   };
 }
 
+/** Everything that has a record. The job deletes the record of an article that is not here. */
+export async function articles(env: Env): Promise<StandardDocument[]> {
+  return [...(await projectArticles(env)), ...(await postArticles(env))];
+}
+
 /** One run. Does nothing until the owner connects the account. */
 export async function publishArticles(env: Env, options: Pick<StandardSiteConfig, "fetch"> = {}) {
   // If the pages or the posts cannot be read, this throws and no record changes.
-  const articles = [...(await projectArticles(env)), ...(await postArticles(env))];
-  return syncStandardSite({ ...standardSite(env), ...options }, env, articles);
+  return syncStandardSite({ ...standardSite(env), ...options }, env, await articles(env));
 }
