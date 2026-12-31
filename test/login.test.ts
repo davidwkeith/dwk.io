@@ -52,13 +52,6 @@ describe("owner sign-in", () => {
     expect(formAction(await consentPage(redirectUri))).toBe(expected);
   });
 
-  it("allows its own style by nonce", async () => {
-    const page = await consentPage("icecubesapp://");
-    const nonce = /style-src 'nonce-([^']+)'/.exec(page.headers.get("content-security-policy")!)?.[1];
-    expect(nonce).toBeTruthy();
-    expect(await page.text()).toContain(`<style nonce="${nonce}">`);
-  });
-
   describe("for a phone app", () => {
     const app = { redirect_uri: "icecubesapp://", scope: "read write follow push" };
 

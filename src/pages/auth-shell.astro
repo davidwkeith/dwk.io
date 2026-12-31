@@ -1,0 +1,91 @@
+---
+// The look of the owner's pages at /auth/login, after the design of Anglesite's
+// sign-in pages. worker/sign-in-look.ts puts the <head> and the <main> of this page
+// into the HTML of worker/login.ts and of the @dwk packages; the Worker answers 404
+// for this page itself. Those pages approve access to the site, so they have no
+// header, footer or script, and load nothing from another host. Each page brings its
+// own charset, viewport, title and <h1>.
+import '../styles/global.css';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <link rel="icon" type="image/webp" href="/img/anglesite-icon.webp">
+  </head>
+  <body>
+    <main><img class="anglesite-icon" src="/img/anglesite-icon.webp" width="64" height="64" alt="Anglesite"><div data-page></div></main>
+  </body>
+</html>
+
+<style is:global>
+  /* Without the color-scheme <meta> of the other pages, controls stay light. */
+  :root {
+    color-scheme: light dark;
+  }
+
+  /* One narrow column. With no header, the padding of the body is the space around <main>. */
+  @media (min-width: 40em) {
+    body {
+      max-width: 34rem;
+    }
+
+    main {
+      margin: 0;
+    }
+  }
+
+  /* Addresses and scopes can be long, and have no spaces. */
+  main {
+    overflow-wrap: anywhere;
+  }
+
+  .anglesite-icon {
+    display: block;
+    width: 64px;
+    height: 64px;
+    margin-bottom: 1rem;
+  }
+
+  /* The size of the first heading in the other pages' <main>, an <h2>. */
+  main h1 {
+    margin-top: 0;
+    font-size: 1.5em;
+  }
+
+  main [role="alert"] {
+    border: 2px solid var(--border-color);
+    padding: 0.5em;
+  }
+
+  main button,
+  main textarea,
+  main select {
+    font: inherit;
+    max-width: 100%;
+    padding: 0.5em 0.75em;
+    border: 2px solid var(--border-color);
+    border-radius: 0;
+    background-color: var(--background-color);
+    color: var(--text-color);
+  }
+
+  main button {
+    min-height: 2.75rem;
+    margin: 0.25rem 0.5rem 0.25rem 0;
+    padding-inline: 1.25em;
+    background-color: var(--header-background);
+    color: var(--header-text);
+    cursor: pointer;
+  }
+
+  main button:hover {
+    background-color: var(--text-color);
+    color: var(--background-color);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--text-color);
+    outline-offset: 2px;
+  }
+</style>
