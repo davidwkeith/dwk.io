@@ -7,14 +7,17 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import { site } from '../data/site';
 import { schema as defaultSchema } from '../data/schema';
+import type { projectPlace } from '../data/standard-site';
 
 interface Props {
   title?: string;
   description?: string;
   schema?: Record<string, unknown>;
+  /** For a page with a Standard.site record. */
+  article?: ReturnType<typeof projectPlace>;
 }
 
-const { title, description, schema: pageSchema } = Astro.props;
+const { title, description, schema: pageSchema, article } = Astro.props;
 const pageTitle = title ? `${title} — ${site.title}` : site.title;
 const canonicalUrl = new URL(Astro.url.pathname, site.url).toString();
 const resolvedSchema = pageSchema ?? defaultSchema;
@@ -26,7 +29,7 @@ const resolvedSchema = pageSchema ?? defaultSchema;
     <meta charset="utf-8">
     <title>{pageTitle}</title>
     <HeadMeta title={title ?? site.title} description={description} url={canonicalUrl} />
-    <HeadLink canonicalUrl={canonicalUrl} />
+    <HeadLink canonicalUrl={canonicalUrl} article={article} />
     <HeadSchema schema={resolvedSchema} pageUrl={canonicalUrl} />
   </head>
   <body>

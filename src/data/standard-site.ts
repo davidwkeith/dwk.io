@@ -15,3 +15,12 @@ export const publication: Publication = {
   name: site.title,
   description: site.description,
 };
+
+/**
+ * A project page's place in the publication. Its record's key comes from these two, so a new file
+ * name or a new `date` in the frontmatter gives the page another record. Anglesite takes the same
+ * two values from the same file.
+ */
+export function projectPlace(id: string, date: Date) {
+  return { path: new URL(`/${id}/`, site.url).pathname, publishedAt: date };
+}

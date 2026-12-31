@@ -1,18 +1,21 @@
 ---
-interface Props {
-  canonicalUrl: string;
-}
-
-import { standardSiteLinks } from '@dwk/standard-site/records';
+import { standardSiteLinks, type StandardDocument } from '@dwk/standard-site/records';
 import { site } from '../data/site';
 import { publication } from '../data/standard-site';
 
-const { canonicalUrl } = Astro.props;
+interface Props {
+  canonicalUrl: string;
+  /** The place of the page in the Standard.site publication, for a page that has a record. */
+  article?: Pick<StandardDocument, 'path' | 'publishedAt'>;
+}
+
+const { canonicalUrl, article } = Astro.props;
 // The home page is a WebSub topic (the hub's allowedTopics in worker/config.ts);
 // other pages aren't, so they don't advertise the hub.
 const isHubTopic = canonicalUrl === new URL('/', site.url).toString();
-// The home page is the publication; an article names its own record (worker/standard-site.ts).
-const publicationLinks = isHubTopic ? standardSiteLinks(publication) : [];
+// The home page is the publication. A project page names its own record; the Worker adds the links
+// of a post (worker/articles.ts).
+const recordLinks = isHubTopic || article ? standardSiteLinks(publication, article) : [];
 ---
 
 <link rel="canonical" href={canonicalUrl}>
@@ -32,8 +35,8 @@ const publicationLinks = isHubTopic ? standardSiteLinks(publication) : [];
 {isHubTopic && <link rel="hub" href={site.hub} />}
 {isHubTopic && <link rel="self" href={canonicalUrl} />}
 
-<!-- Standard.site: the publication's record in the site's Bluesky account -->
-{publicationLinks.map(link => <link rel={link.rel} href={link.href} />)}
+<!-- Standard.site: the page's records in the site's Bluesky account -->
+{recordLinks.map(link => <link rel={link.rel} href={link.href} />)}
 
 <!-- Feeds -->
 <link rel="alternate" type="application/json" href={`${site.url}/feed.json`} title="JSON Feed" />
