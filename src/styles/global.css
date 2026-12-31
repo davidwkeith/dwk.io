@@ -6,10 +6,17 @@
   position: absolute;
   top: -40px;
   left: 0;
-  background: #000;
-  color: #fff;
   padding: 8px;
   z-index: 100;
+}
+
+/* Each state is named here, or the general a[href] colors below win. */
+a[href].skip-link,
+a[href].skip-link:visited,
+a[href].skip-link:hover,
+a[href].skip-link:active {
+  background: #000;
+  color: #fff;
 }
 
 .skip-link:focus {
