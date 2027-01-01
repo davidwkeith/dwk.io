@@ -217,6 +217,17 @@ describe("an app that the owner approved", () => {
     }
   });
 
+  it("publishes HTML by the rules for a webmention, and no text that the page does not show", async () => {
+    const { access_token } = await signIn(["mcp:post"]);
+    const html = '<p>Shown <a href="/cv/">text</a></p><script>alert(1)</script><img src="x" onerror="alert(1)"><!-- hidden -->';
+    const { result } = await call(access_token, "micropub_publish", { properties: { content: [{ html, value: "other text" }] } });
+    const { url } = JSON.parse(result!.content[0]!.text) as { url: string };
+    const pages = (await (await SELF.fetch(url)).text()) + (await (await SELF.fetch("https://dwk.io/feed.json")).text());
+    expect(pages).toContain("Shown");
+    expect(pages).toContain("https://dwk.io/cv/");
+    for (const gone of ["alert(1)", "onerror", "hidden -->", "other text"]) expect(pages, gone).not.toContain(gone);
+  });
+
   it("reads webmentions and the timeline", async () => {
     await createD1Inbox(env.WEBMENTION_INBOX!).store({ source: "https://a.example/reply", target: "https://dwk.io/", verifiedAt: 1 });
     await createMicrosubStore(env).createChannel("Friends", 1);

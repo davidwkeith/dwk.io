@@ -25,7 +25,7 @@ interface McpScope {
 export const MCP_SCOPES = {
   "mcp:webmentions": {
     label: "Read the webmentions that the site received",
-    note: "They are public on the site's pages.",
+    note: "Most of them are public on the site's pages.",
     ticked: true,
   },
   "mcp:timeline": {

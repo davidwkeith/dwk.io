@@ -7,6 +7,7 @@
 // authorization server (@dwk/indieauth) through the document at `MCP_METADATA`.
 import { createIndieAuthStore, verifyAccessToken } from "@dwk/indieauth";
 import { createMcp, McpAuthError, type McpAuthContext, type ToolDefinition } from "@dwk/mcp";
+import { sanitizeHtml } from "@dwk/mf2";
 import { createMicropubMcpTools, createMicropubStore, resolveConfig as resolveMicropub } from "@dwk/micropub";
 import { createMicrosubMcpTools, createMicrosubStore } from "@dwk/microsub";
 import { createSolidPodMcpTools, resolveConfig as resolvePod } from "@dwk/solid-pod";
@@ -64,6 +65,24 @@ function logged(tool: ToolDefinition): ToolDefinition {
   };
 }
 
+/**
+ * The site shows the HTML of a Micropub post as it is, because it is the owner's. An AI
+ * app can carry it over from a webmention or a feed, so it gets the same rules as
+ * theirs. A separate `value` goes: the feeds would show it, and the owner never saw it.
+ */
+async function withCleanHtml(args: Record<string, unknown>) {
+  const { properties } = args;
+  const content = (properties as { content?: unknown } | null | undefined)?.content;
+  if (!Array.isArray(content)) return args;
+  const clean = await Promise.all(
+    content.map(async (item: unknown) => {
+      const html = (item as { html?: unknown } | null)?.html;
+      return typeof html === "string" ? { html: await sanitizeHtml(html, { baseUrl: config.me }) } : item;
+    }),
+  );
+  return { ...args, properties: { ...(properties as object), content: clean } };
+}
+
 // The pod is at /pod, and the package's own text has examples for a pod at the root.
 const podPath = { type: "string", description: "The path of the file, which starts with /pod/. A path that ends in a slash is a folder, and /pod/ is the top one." };
 
@@ -78,6 +97,7 @@ function tools(env: Env, siteFetch: typeof fetch): ToolDefinition[] {
       description: `${tool.description} The post is public at once, and the sites that it links to get a webmention. To keep it off the site, set the property "post-status" to ["draft"].`,
       // The webmentions go to other sites.
       annotations: { ...tool.annotations, openWorldHint: true },
+      handler: async (args: Record<string, unknown>, auth: McpAuthContext) => tool.handler(await withCleanHtml(args), auth),
     })),
     ...createMicrosubMcpTools({ store: createMicrosubStore(env), requiredScope: requiredScope("mcp:timeline") }),
     ...createWebmentionMcpTools({ inbox: createD1Inbox(env.WEBMENTION_INBOX!), requiredScope: requiredScope("mcp:webmentions") }),
