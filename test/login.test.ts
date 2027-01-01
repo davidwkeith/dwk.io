@@ -46,6 +46,9 @@ describe("owner sign-in", () => {
     ["com.example.app:/callback", "'self' com.example.app:"],
     ["https://elk.example/callback?x=1", "'self' https://elk.example"],
     ["http://localhost:8080/callback", "'self' http://localhost:8080"],
+    ["http://127.0.0.1:8080/callback", "'self' http://127.0.0.1:8080"],
+    // A policy has no syntax for an IPv6 address, so browsers ignore one.
+    ["http://[::1]:8080/callback", "'self' http:"],
     ["javascript:alert(1)", "'self'"],
     ["data:text/html,x", "'self'"],
   ])("lets the form return to %s", async (redirectUri, expected) => {

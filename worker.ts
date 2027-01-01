@@ -56,11 +56,14 @@ const QUEUES = {
 
 /** What an app calls to register and to sign in with the Mastodon API. */
 const APP_SIGN_IN_PATHS = new Set(["/api/v1/apps", "/oauth/token", "/oauth/revoke"]);
+/** Where an app starts a sign-in with its own address, which the server then fetches. */
+const AUTHORIZE_PATHS = new Set([config.auth.authorize, config.oidc.authorize].map((url) => new URL(url).pathname));
 
 /** The rate limiter for a public endpoint that costs work or storage for each request. */
 function limiterFor(request: Request, pathname: string, env: Env) {
   if (pathname === "/webmention") return env.WEBMENTION_RATE_LIMITER;
   if (request.method === "POST" && APP_SIGN_IN_PATHS.has(pathname)) return env.APP_RATE_LIMITER;
+  if (AUTHORIZE_PATHS.has(pathname)) return env.APP_RATE_LIMITER;
   return undefined;
 }
 
@@ -90,7 +93,8 @@ export default {
     const readForm = () => request.clone().formData().catch(() => null);
 
     // Each accepted webmention makes the queue consumer fetch an arbitrary
-    // source URL, and each new app is stored, so cap abuse per sender IP.
+    // source URL, each new app is stored, and a sign-in fetches the address of
+    // the app, so cap abuse per sender IP.
     const limiter = limiterFor(request, url.pathname, env);
     if (limiter) {
       const key = request.headers.get("cf-connecting-ip") ?? "unknown";
@@ -99,7 +103,7 @@ export default {
         // An app in a browser can read the answer only with the CORS header, and
         // expects the error format of the Mastodon API.
         const limited =
-          limiter === env.APP_RATE_LIMITER
+          APP_SIGN_IN_PATHS.has(url.pathname)
             ? Response.json({ error: "Too many requests" }, { status: 429, headers: { "access-control-allow-origin": "*", "retry-after": "60" } })
             : new Response("Too Many Requests", { status: 429 });
         const form = browserForm ? await readForm() : null;

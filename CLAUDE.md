@@ -79,7 +79,7 @@ DWK's home page: projects, posts, and a CV, plus the IndieWeb and fediverse endp
 | Path | Package |
 |---|---|
 | `/.well-known/webfinger`, `/.well-known/host-meta[.json]` | `@dwk/webfinger`, `@dwk/host-meta` |
-| `/.well-known/oauth-authorization-server`, `/auth/authorize`, `/auth/token`, `/auth/revocation`, `/auth/introspect` | `@dwk/indieauth` (`/auth/login` is the owner sign-in; introspection only when `INTROSPECTION_TOKEN` is set) |
+| `/.well-known/oauth-authorization-server`, `/auth/authorize`, `/auth/token`, `/auth/revocation`, `/auth/introspect` | `@dwk/indieauth` (`/auth/login` is the owner sign-in; introspection only when `INTROSPECTION_TOKEN` is set). `/auth/authorize` and `/oidc/authorize` fetch the address of the app before anyone signs in, so they share the limit of `APP_RATE_LIMITER`: 20 req/60s per IP |
 | `/.well-known/openid-configuration`, `/oidc/{authorize,token,jwks}` | `@dwk/solid-oidc` (issuer `https://dwk.io`, named as `solid:oidcIssuer` in the WebID at `/profile/card`; CORS-open for browser Solid apps; consent through `/auth/login`, for a `redirect_uri` that the app's [Client ID Document](https://solidproject.org/TR/solid-oidc) lists, or on the app's own origin when it has no document) |
 | `/micropub`, `/media/*` | `@dwk/micropub` (syndicates to the actor when `ACTIVITYPUB_PUBLISH_TOKEN` is set: the Note links back to the post as its `url`, and the post records the Note as its `u-syndication`; deleting the post retracts the Note with a `Delete`) |
 | `/microsub` | `@dwk/microsub` (feeds polled by the cron → `dwk-microsub` queue) |

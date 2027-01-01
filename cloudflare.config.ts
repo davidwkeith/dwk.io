@@ -70,7 +70,8 @@ export default defineConfig(({ isPreview }) => ({
       // account-unique id, not a created resource.
       WEBMENTION_RATE_LIMITER: bindings.rateLimit({ namespace: "1", simple: { limit: 30, period: 60 } }),
       // The same for an app's sign-in with the Mastodon API (one uses two or
-      // three of these requests): an app registers itself without the owner.
+      // three of these requests): an app registers itself without the owner. Also for
+      // /auth/authorize and /oidc/authorize, which fetch the address of the app.
       APP_RATE_LIMITER: bindings.rateLimit({ namespace: "2", simple: { limit: 20, period: 60 } }),
     },
     // The Durable Objects the packages ship, re-exported from worker.ts, which

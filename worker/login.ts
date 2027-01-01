@@ -193,10 +193,11 @@ const BROWSER_SCHEMES = new Set(["about:", "blob:", "data:", "file:", "filesyste
  * redirects after submit, so it has to allow the client's redirect_uri as well
  * as this site. A phone or desktop app redirects to a scheme of its own, such as
  * `icecubesapp://`, which has no origin (`URL.origin` is "null"): name the scheme.
+ * Also for an IPv6 address such as `http://[::1]`, which a policy cannot name.
  */
 function formActionFor(redirectUri: string) {
-  const { protocol, origin } = new URL(redirectUri);
-  if (protocol === "https:" || protocol === "http:") return `'self' ${origin}`;
+  const { protocol, origin, hostname } = new URL(redirectUri);
+  if ((protocol === "https:" || protocol === "http:") && !hostname.startsWith("[")) return `'self' ${origin}`;
   return BROWSER_SCHEMES.has(protocol) ? "'self'" : `'self' ${protocol}`;
 }
 

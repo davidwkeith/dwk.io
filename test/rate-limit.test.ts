@@ -34,6 +34,13 @@ describe("rate limits", () => {
     expect(webmentions.limit).not.toHaveBeenCalled();
   });
 
+  it.each(["/auth/authorize", "/oidc/authorize"])("limits %s, which fetches the address of the app", async (path) => {
+    const res = await send(`${path}?client_id=https://app.example/`, { method: "GET" });
+    expect(res.status).toBe(429);
+    expect(await res.text()).toBe("Too Many Requests");
+    expect(apps.limit).toHaveBeenCalledExactlyOnceWith({ key: "192.0.2.7" });
+  });
+
   it("limits /webmention on its own", async () => {
     expect((await send("/webmention", { body: "source=x&target=y" })).status).toBe(429);
     expect(webmentions.limit).toHaveBeenCalledExactlyOnceWith({ key: "192.0.2.7" });
