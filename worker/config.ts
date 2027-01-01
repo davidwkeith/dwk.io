@@ -12,7 +12,7 @@ import { FEDIVERSE_TARGET_UID, type MicropubConfig } from "@dwk/micropub";
 import type { MicrosubConfig } from "@dwk/microsub";
 import { parseScopes, remoteStorageLink, type RemoteStorageConfig } from "@dwk/remotestorage";
 import type { Jwk, SolidOidcConfig } from "@dwk/solid-oidc";
-import type { SolidPodConfig } from "@dwk/solid-pod";
+import type { SolidPodConfig, SolidPodWebdavConfig } from "@dwk/solid-pod";
 import type { VcConfig } from "@dwk/vc";
 import type { WebAuthnConfig } from "@dwk/webauthn";
 import type { ResourceRecord, WebfingerConfig } from "@dwk/webfinger";
@@ -43,7 +43,7 @@ const JOINED = "2026-10-21T17:03:01.000Z";
 export const host = new URL(site.url).host;
 /** The owner's IndieAuth profile URL. */
 export const me = homeUrl;
-/** The owner's WebID (owner of the Solid pods); served from `/profile/card`. */
+/** The owner's WebID (owner of the Solid pod); served from `/profile/card`. */
 export const ownerWebId = `${site.url}/profile/card#me`;
 export const owner = { email: site.social.email.replace(/^mailto:/, ""), me, webid: ownerWebId, issuer: site.url };
 
@@ -359,7 +359,7 @@ export function solidOidc(env: Env): SolidOidcConfig {
 }
 
 // ---------------------------------------------------------------------------
-// Storage: Solid pods, remoteStorage, WebDAV
+// Storage: the Solid pod and its WebDAV door, remoteStorage
 
 /**
  * Owner authentication for the test surfaces: the OWNER_TOKEN bearer resolves
@@ -383,10 +383,13 @@ export function solidPodOidc(siteFetch: typeof fetch): SolidPodConfig {
   return { baseUrl: `${site.url}/pod`, owner: ownerWebId, issuer: oidc.issuer, jwksUri: oidc.jwks, fetch: siteFetch, logger };
 }
 
-// The WebDAV door gets its own pod: the per-pod Durable Object is keyed by
-// baseUrl, and mounting both doors on one pod needs verb-based dispatch.
-export function davPod(env: Env): SolidPodConfig {
-  return { baseUrl: `${site.url}/dav`, owner: ownerWebId, authenticate: podAuthenticate(env), logger };
+/**
+ * The WebDAV door to the same `/pod`, for a file manager such as Finder: `/dav/x` is the
+ * file `/pod/x`. An app password opens it, and `solidPod` is also the config that makes
+ * these (`/dav-credentials`), because each pod has its own.
+ */
+export function webdav(env: Env): SolidPodWebdavConfig {
+  return { ...solidPod(env), mountPath: "/dav" };
 }
 
 export function remotestorage(env: Env): RemoteStorageConfig {

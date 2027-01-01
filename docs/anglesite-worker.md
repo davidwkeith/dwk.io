@@ -25,6 +25,7 @@ same format, and the move is about addresses, names and missing parts.
 | Webmentions, posts, IndieAuth tokens, Microsub channels, filters from Mastodon apps | The D1 database `dwk-indieauth` | The app makes a new database, `dwk-social` | The app must use the database that exists |
 | Photos sent with Micropub | The R2 bucket `dwk-media` | Nothing: the app uses the same name | |
 | Pictures sent from Mastodon apps, in posts and in the profile | The files are in the R2 bucket `dwk-media`, under `mastodon/`. The table `mastodon_media` in the D1 database `dwk-indieauth` has their list. `/api/v1/media/files/*` serves them | A new database, or a Worker without that address. Posts that are out, and the avatar and the header, would then show no picture | Keep the bucket, the database and the address |
+| The files in the Solid pod, and the app passwords for Finder | The `SolidPodObject` Durable Object of the Worker `dwk`, under the name `https://dwk.io/pod`. The content of most files is in the R2 bucket `dwk-blobs`. `/pod` and `/dav` show the same files | The template's pod has the address of the site, `https://dwk.io`. That is another object, and an empty one | Set the pod's `baseUrl` to `https://dwk.io/pod` in step 2, and give the template's WebDAV door the `mountPath` `/dav` (`@dwk/solid-pod` 1.0.0-beta.12 or later). Keep the bucket and `WEBDAV_PEPPER` |
 | Webmentions that wait for a check | The queue `dwk-webmention-verify` | The template reads only queues whose name ends in `-webmention`. It takes messages from others and drops them | A new queue, `dwk-webmention`. Let the old one become empty first |
 | One actor, not two | `worker.ts` sends `www.dwk.io` to `dwk.io` | The template uses the address of each request, so `www.dwk.io` would become a second actor | A redirect in the template, or a Cloudflare redirect rule |
 
@@ -108,7 +109,7 @@ If the template does not have them at step 2, `/mcp` stops, and nothing else doe
 | `/api/v1`, `/api/v2`, `/oauth/*` (Mastodon apps) | None. The app's catalog lists it, but the template has no code for it | **Blocks the move**: Mastodon apps would stop |
 | `/.well-known/host-meta` | None. In the catalog only | Removed. [No current fediverse server needs it](https://github.com/Anglesite/Anglesite/issues/1242) |
 | `/oidc/*`, `/profile/card` | `/oidc/*`, but nothing serves `/profile/card` | Make `/profile/card` a static file |
-| `/pod`, `/dav` | The same paths, but one pod at the site's root | The present pods stay stored, and nothing shows them |
+| `/pod`, `/dav`, `/dav-credentials` | The same paths, but the pod is at the site's root, and `/dav` does not show the files of `/pod` | With no change in the template, the files stay stored and nothing shows them: see [What must not be lost](#what-must-not-be-lost). Only a Solid app's token opens `/pod` and `/dav-credentials` there, not `OWNER_TOKEN` |
 | `/storage`, `/webauthn`, `/credentials`, `/xrpc` | None. In the catalog only | For tests only. Removed, unless DWK wants them |
 | Posts at `/posts/<slug>`, shown at once | The app pulls new posts into git, and they show after the next publish | A different way to publish. There are no public posts now |
 | Webmentions put in the page by the Worker | The app pulls them into git (`data/interactions/`) | The component on the page changes |
