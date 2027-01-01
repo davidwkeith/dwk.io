@@ -242,6 +242,35 @@ describe("cross-origin embedding", () => {
   });
 });
 
+describe("link cards", () => {
+  const meta = (html: string, name: string) => html.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]*)"`))?.[1];
+
+  it("shows a project's own picture, in the size that the page declares", async () => {
+    const html = await (await get("/anglesite/")).text();
+    const image = meta(html, "og:image")!;
+    expect(image).toBe("https://dwk.io/img/cards/anglesite.png");
+    expect(meta(html, "twitter:image")).toBe(image);
+    expect(meta(html, "og:image:alt")).toMatch(/^Anglesite logo/);
+    expect(meta(html, "twitter:card")).toBe("summary_large_image");
+
+    const res = await get(new URL(image).pathname);
+    expect(res.headers.get("content-type")).toBe("image/png");
+    expect(res.headers.get("cross-origin-resource-policy")).toBe("cross-origin");
+    // Width and height are at bytes 16 and 20 of a PNG file.
+    const png = new DataView(await res.arrayBuffer());
+    expect([png.getUint32(16), png.getUint32(20)].map(String)).toEqual([meta(html, "og:image:width"), meta(html, "og:image:height")]);
+  });
+
+  it("shows the portrait on the other pages", async () => {
+    // A project without a picture, the home page, and a post.
+    for (const path of ["/specification-literacy/", "/", "/posts/hello"]) {
+      const html = await (await get(path)).text();
+      expect(meta(html, "og:image"), path).toBe("https://dwk.io/img/memoji.png");
+      expect(meta(html, "twitter:card"), path).toBe("summary");
+    }
+  });
+});
+
 describe("authorship", () => {
   it("names the author visibly on h-feeds and h-entries, with nothing hidden", async () => {
     for (const path of ["/", "/anglesite/", "/posts/", "/posts/hello"]) {
