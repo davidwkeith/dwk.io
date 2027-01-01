@@ -58,9 +58,10 @@ export interface Env
 
   /**
    * Shared-secret bearer that acts as the site owner on the test surfaces:
-   * `/admin/init`, `/webmention/send`, the Solid pods (`/pod`, `/dav`,
+   * `/admin/init`, `/webmention/send`, the Solid pod (`/pod`,
    * `/dav-credentials`), remoteStorage writes, WebAuthn registration, and VC
-   * issuance. The `/pod` door also accepts Solid-OIDC tokens from `/oidc`.
+   * issuance. The `/pod` door also accepts Solid-OIDC tokens from `/oidc`, and
+   * `/dav` accepts only the app passwords that `/dav-credentials` makes.
    */
   readonly OWNER_TOKEN?: string;
   /** Bearer that resource servers present to the IndieAuth introspection endpoint; unset, it isn't served. */

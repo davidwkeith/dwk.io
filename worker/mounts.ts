@@ -126,7 +126,7 @@ function withSolidCors(handler: Handler): Handler {
   };
 }
 
-/** The WebID profile document for the owner of the Solid pods. */
+/** The WebID profile document for the owner of the Solid pod. */
 function profileCard() {
   return `@prefix foaf: <http://xmlns.com/foaf/0.1/> .
 @prefix solid: <http://www.w3.org/ns/solid/terms#> .
@@ -284,11 +284,11 @@ export const mounts: readonly Mount[] = [
       return withSolidCors(async (request, env, ctx) => ((await isOwner(env, request)) ? ownerPod : oidcPod)(request, env, ctx));
     },
   },
-  { name: "@dwk/webdav (pod door)", matches: prefix("/dav"), create: (env) => createSolidPodWebdav(config.davPod(env)) },
+  { name: "@dwk/webdav (pod door)", matches: prefix("/dav"), create: (env) => createSolidPodWebdav(config.webdav(env)) },
   {
     name: "@dwk/webdav (credentials)",
     matches: exact("/dav-credentials"),
-    create: (env) => createSolidPodWebdavCredentials(config.davPod(env)),
+    create: (env) => createSolidPodWebdavCredentials(config.solidPod(env)),
   },
   { name: "@dwk/webauthn", matches: prefix("/webauthn"), create: (env) => createWebAuthn(config.webauthn(env)) },
   { name: "@dwk/vc", matches: prefix("/credentials"), create: (env) => createVc(config.vc(env)) },

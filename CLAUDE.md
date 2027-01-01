@@ -90,7 +90,7 @@ DWK's home page: projects, posts, and a CV, plus the IndieWeb and fediverse endp
 | `/users/dwk*`, `/inbox`, `/.well-known/nodeinfo`, `/nodeinfo/*` | `@dwk/activitypub` (per-actor Durable Object `ACTOR`). `/users/dwk/quote_authorizations/<id>` is public: other servers read there that a quote of a post has permission. A new public or unlisted post from an app permits everyone to quote it. A post from the site (Micropub), or from before quotes, has no policy, so its quotes are refused until the owner sets one in an app |
 | `/api/v1/*`, `/api/v2/*`, `/oauth/{authorize,token,revoke,userinfo}` | `@dwk/mastodon-api` over the same actor. `POST` to `/api/v1/apps`, `/oauth/token` and `/oauth/revoke` has a limit of 20 req/60s per IP (`APP_RATE_LIMITER`). `allowWrites` is on: an app that the owner approved with the `write` or `follow` scope can post (also with pictures or a poll, or at a later time), reply, edit, delete, pin, vote, like, boost, quote (with the permission of the quoted author), bookmark, follow, mute, block (also a whole server) and report, and keep lists and filters. An open app gets new posts through a WebSocket at `/api/v1/streaming`, so a response of this mount must keep its `webSocket`. The pictures are in the `dwk-media` bucket under `mastodon/`, without their EXIF data, and are public at `/api/v1/media/files/*`. A post from an app is only on the fediverse side, not a page of the site. The other way round, an app cannot edit or delete the Note that a site post was syndicated to (`422`): the site has the original, so use Micropub |
 | `/storage/<account>/*` | `@dwk/remotestorage` (Durable Object `STORAGE`). The `OWNER_TOKEN` bearer opens only the account `dwk` (`authorizeAccount` in `worker/config.ts`; without it the package refuses the owner too) |
-| `/pod/*`, `/dav/*`, `/dav-credentials` | `@dwk/solid-pod` LDP door, its WebDAV door (a separate pod), app passwords (Durable Object `POD`). `/pod` accepts the `OWNER_TOKEN` bearer or a DPoP-bound Solid-OIDC token from `/oidc` (two handlers over one pod: a package `authenticate` hook replaces the token verifier); the pod fetches the JWKS through `siteFetch` |
+| `/pod/*`, `/dav/*`, `/dav-credentials` | `@dwk/solid-pod`: one pod (Durable Object `POD`) with two doors. `/pod` is the Solid door, and `/dav` is the WebDAV door for a file manager: `/dav/x` is the file `/pod/x`. Only an app password opens `/dav`, and `/dav-credentials` makes, lists and ends these (**Finder**, below). `/pod` accepts the `OWNER_TOKEN` bearer or a DPoP-bound Solid-OIDC token from `/oidc` (two handlers over one pod: a package `authenticate` hook replaces the token verifier); the pod fetches the JWKS through `siteFetch` |
 | `/webauthn/*` | `@dwk/webauthn` (Durable Object `WEBAUTHN`; registration is owner-only) |
 | `/credentials/*` | `@dwk/vc` (issuance/status owner-only; `did:web:dwk.io` resolves to the static `did.json`) |
 | `/.well-known/site.standard.publication`, `/standard-site/*` | `@dwk/standard-site` (verification address, OAuth client metadata and callback; the owner's page is `/auth/login?flow=standard-site`, which Cloudflare Access guards) |
@@ -174,6 +174,20 @@ rm oidc.jwk
 # create the D1 tables of the packages that expose a schema-init API. Idempotent.
 curl -X POST https://dwk.io/admin/init -H "Authorization: Bearer $OWNER_TOKEN"
 ```
+
+**Finder** shows the files of the pod at `https://dwk.io/dav/` (**Go > Connect to Server**). It needs an app password:
+
+```sh
+# The answer shows the username and the password (`secret`) one time. Add "expiresAt" (milliseconds) for an end date.
+curl -X POST https://dwk.io/dav-credentials -H "Authorization: Bearer $OWNER_TOKEN" \
+  -H "Content-Type: application/json" -d '{"label":"Finder","scope":{"modes":["read","write"]}}'
+curl https://dwk.io/dav-credentials -H "Authorization: Bearer $OWNER_TOKEN"   # list, with each credentialId
+curl -X DELETE "https://dwk.io/dav-credentials?id=<credentialId>" -H "Authorization: Bearer $OWNER_TOKEN"   # end one
+```
+
+- An app password opens **all** files of the pod, also the private ones, to read and to write. `"modes":["read"]` makes one that only reads, and `"pathPrefix":"/pod/photos"` in `scope` limits it to one folder. It does not open `/pod` itself, and it cannot see or change the access rules (`.acl`).
+- A file from Finder gets the access rules of its folder. So it is private, unless the owner made that folder public. An app that the owner approved for the pod (a Solid app, or an AI app with `mcp:pod`) can read it too.
+- Until January 2027, `/dav` was a pod of its own, under the name `https://dwk.io/dav`. It had no files. The object is still stored, and nothing shows it. Its app passwords do not open `/dav` now.
 
 **Queue retries:** the webmention and WebSub consumers try a failed message again 10 times, in about 4 hours (`RETRIES` in `cloudflare.config.ts`; the packages set the delays). What still fails goes to `dwk-webmention-verify-dead` or `dwk-websub-dead`. No code reads these two queues, and the free plan [deletes a message after 24 hours](https://developers.cloudflare.com/queues/platform/limits/). To look: `npx cf queues list` for the ID, then `npx cf queues messages peek <queue-id>`. Don't paste that output into an issue or a chat: a WebSub subscription request contains the subscriber's `hub.secret` in plain text. Only a message that the package asks to retry gets there: a webmention whose source answers `403`, or a WebSub subscriber that does not confirm its subscription, is dropped at the first try. A webmention over the inbox's daily limit does not get there either: the package tries it again every 9 hours, so the 24-hour limit deletes it first. `dwk-microsub` keeps the default of 3 retries, because the cron polls each feed again after 15 minutes.
 
