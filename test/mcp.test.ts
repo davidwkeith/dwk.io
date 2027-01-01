@@ -207,7 +207,7 @@ describe("an app that the owner approved", () => {
 
     const { access_token } = await signIn(["mcp:post"]);
     await call(access_token, "micropub_publish", { ...args, dryRun: true });
-    expect(await createMicropubStore(env).listPosts({ limit: 10 })).toHaveLength(0);
+    expect(await createMicropubStore(env).listPosts({ limit: 10, offset: 0 })).toHaveLength(0);
     const { result } = await call(access_token, "micropub_publish", args);
     const { url } = JSON.parse(result!.content[0]!.text) as { url: string };
     expect(await (await SELF.fetch(url)).text()).toContain("Made by an AI app");
