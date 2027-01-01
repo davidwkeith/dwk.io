@@ -29,7 +29,7 @@ import * as config from "./config";
 import type { Ctx, Env } from "./env";
 import { withPostPages } from "./fediverse-posts";
 import { handleLogin } from "./login";
-import { mcpMetadata, mcpServer, withClientIdDocuments } from "./mcp";
+import { mcpMetadata, mcpServer } from "./mcp";
 import { MCP_METADATA, MCP_RESOURCE } from "./mcp-access";
 import { adminInit, isOwner, webmentionSend } from "./owner";
 import { withSiteLook } from "./sign-in-look";
@@ -181,13 +181,7 @@ export const mounts: readonly Mount[] = [
   {
     name: "@dwk/indieauth",
     matches: exact("/.well-known/oauth-authorization-server", authPath(auth.authorize), authPath(auth.token), authPath(auth.revocation), authPath(auth.introspection)),
-    create: (env) => {
-      const handler = createIndieAuth(config.indieauth(env));
-      return async (request, env, ctx) => {
-        const response = await handler(request, env, ctx);
-        return new URL(request.url).pathname === "/.well-known/oauth-authorization-server" ? withClientIdDocuments(response) : response;
-      };
-    },
+    create: (env) => createIndieAuth(config.indieauth(env)),
     requires: SIGNING,
   },
   // AI apps. The document says where they sign in, and is there without a token.

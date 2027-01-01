@@ -81,11 +81,11 @@ the endpoints, so the move loses no data. To keep the server after step 2, the t
   [MCP specification](https://modelcontextprotocol.io/specification/latest/basic/authorization#access-token-usage)
   has only Bearer tokens. This is the same gap that blocks Micropub and Microsub below. Keep the
   exact check of `aud`.
-- **`client_id_metadata_document_supported`** in the metadata of the authorization server. Without it,
+- **`clientIdMetadataDocuments: true`** in the config of `@dwk/indieauth` (1.2.0 or later). Without it,
   [Claude asks for dynamic registration](https://claude.com/docs/connectors/building/authentication#dcr-and-cimd-details),
-  which `@dwk/indieauth` does not have.
+  which the package does not have, and Claude Code cannot get its answer at `http://localhost`.
 - **The consent page with one box for each scope**, in the template's page that asks for the owner's
-  password.
+  password. It must also show the host of the `redirect_uri`, with a warning for localhost.
 
 If the template does not have them at step 2, `/mcp` stops, and nothing else does.
 

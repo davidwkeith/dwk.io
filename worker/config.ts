@@ -153,6 +153,11 @@ export function indieauth(env: Env): IndieAuthConfig {
     ...(env.INTROSPECTION_TOKEN
       ? { introspectionEndpoint: auth.introspection, authorizeIntrospection: (req: Request) => hasBearer(req, env.INTROSPECTION_TOKEN) }
       : {}),
+    // Claude Code and other MCP apps name themselves by the address of a JSON document,
+    // which lists where the answer can go, also at `http://localhost`. The server reads
+    // it. The consent page (worker/login.ts) has to show the host of that address, and a
+    // warning for localhost: any program there can use the name of another app.
+    clientIdMetadataDocuments: true,
     // Only issue tokens for resource servers on this site.
     resourceIndicatorPolicy: (resource) => new URL(resource).origin === site.url,
     // The owner signs in at /auth/login behind Cloudflare Access (worker/login.ts);

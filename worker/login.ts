@@ -193,11 +193,30 @@ const BROWSER_SCHEMES = new Set(["about:", "blob:", "data:", "file:", "filesyste
  * redirects after submit, so it has to allow the client's redirect_uri as well
  * as this site. A phone or desktop app redirects to a scheme of its own, such as
  * `icecubesapp://`, which has no origin (`URL.origin` is "null"): name the scheme.
+ * Also for an IPv6 address such as `http://[::1]`, which a policy cannot name.
  */
 function formActionFor(redirectUri: string) {
-  const { protocol, origin } = new URL(redirectUri);
-  if (protocol === "https:" || protocol === "http:") return `'self' ${origin}`;
+  const { protocol, origin, hostname } = new URL(redirectUri);
+  if ((protocol === "https:" || protocol === "http:") && !hostname.startsWith("[")) return `'self' ${origin}`;
   return BROWSER_SCHEMES.has(protocol) ? "'self'" : `'self' ${protocol}`;
+}
+
+/** Whether an address is on the computer of the person who opens it. */
+const isLoopback = (hostname: string) => hostname === "localhost" || hostname.endsWith(".localhost") || hostname === "[::1]" || /^127(\.\d+){3}$/.test(hostname);
+
+/**
+ * Where the answer goes, with the host apart from the rest of the address. An app on
+ * the owner's computer gets it at `localhost`, and no one can tell which program
+ * listens there, whatever the `client_id` says. So these get a warning
+ * (https://modelcontextprotocol.io/specification/latest/basic/authorization/security-considerations).
+ */
+function returnNote(redirectUri: string) {
+  const { host, hostname, protocol } = new URL(redirectUri);
+  const place = host && (protocol === "https:" || protocol === "http:") ? host : protocol;
+  const note = `<p>You'll be sent back to <strong>${escapeHtml(place)}</strong> (${escapeHtml(redirectUri)})</p>`;
+  if (!isLoopback(hostname)) return note;
+  return `${note}
+<p role="alert"><strong>The answer goes to a program on your own computer.</strong> Any program there can use the name of this app. Approve only if you started this sign-in a moment ago.</p>`;
 }
 
 /** A plain page: worker/sign-in-look.ts adds the site's look. */
@@ -241,7 +260,8 @@ ${hiddenFields}
 ${boxes.join("\n")}
 </fieldset>
 <p>Webmentions, feeds and files can hold text from other people, and such a text can try to give the app instructions. Let an app publish only if it asks you before each post.</p>
-<p>The access ends after 30 days. You'll be sent back to ${escapeHtml(req.redirectUri)}</p>
+<p>The access ends after 30 days.</p>
+${returnNote(req.redirectUri)}
 <p>Signed in through Cloudflare Access as ${escapeHtml(email)}.</p>
 <button name="action" value="approve">Approve</button>
 <button name="action" value="deny">Deny</button>
@@ -293,7 +313,7 @@ export async function handleLogin(request: Request, env: LoginEnv, owner: Owner,
       `<h1>Approve sign-in</h1>
 <p><strong>${escapeHtml(req.clientId)}</strong> wants to sign you in as <strong>${escapeHtml(flow === "solid-oidc" ? owner.webid : owner.me)}</strong>.</p>
 <p>Requested scopes:</p>${scopes}${resources}
-<p>You'll be sent back to ${escapeHtml(req.redirectUri)}</p>
+${returnNote(req.redirectUri)}
 <p>Signed in through Cloudflare Access as ${escapeHtml(email)}.</p>
 <form method="post">
 ${hiddenFields}

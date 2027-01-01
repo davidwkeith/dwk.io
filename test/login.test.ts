@@ -46,10 +46,28 @@ describe("owner sign-in", () => {
     ["com.example.app:/callback", "'self' com.example.app:"],
     ["https://elk.example/callback?x=1", "'self' https://elk.example"],
     ["http://localhost:8080/callback", "'self' http://localhost:8080"],
+    ["http://127.0.0.1:8080/callback", "'self' http://127.0.0.1:8080"],
+    // A policy has no syntax for an IPv6 address, so browsers ignore one.
+    ["http://[::1]:8080/callback", "'self' http:"],
     ["javascript:alert(1)", "'self'"],
     ["data:text/html,x", "'self'"],
   ])("lets the form return to %s", async (redirectUri, expected) => {
     expect(formAction(await consentPage(redirectUri))).toBe(expected);
+  });
+
+  // Any program on the computer can listen there, whatever app the request names.
+  it.each([
+    ["http://localhost:8080/callback", "localhost:8080", true],
+    ["http://127.0.0.1:8080/callback", "127.0.0.1:8080", true],
+    ["http://[::1]:8080/callback", "[::1]:8080", true],
+    ["https://elk.example/callback", "elk.example", false],
+    ["https://elk.example@other.example/", "other.example", false],
+    ["https://localhost.example/", "localhost.example", false],
+    ["icecubesapp://", "icecubesapp:", false],
+  ])("shows where %s is, and warns about the owner's computer", async (redirectUri, place, warns) => {
+    const html = await (await consentPage(redirectUri)).text();
+    expect(html).toContain(`<strong>${place}</strong>`);
+    expect(html.includes("a program on your own computer")).toBe(warns);
   });
 
   describe("for a phone app", () => {

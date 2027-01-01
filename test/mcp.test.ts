@@ -19,6 +19,19 @@ const MCP = "https://dwk.io/mcp";
 const METADATA = "https://dwk.io/.well-known/oauth-protected-resource/mcp";
 // What Claude sends: https://claude.com/docs/connectors/building/authentication
 const CLAUDE = { client_id: "https://claude.ai/oauth/mcp-oauth-client-metadata", redirect_uri: "https://claude.ai/api/mcp/auth_callback" };
+// Claude Code listens on a free port of the owner's computer.
+const CLAUDE_CODE = { client_id: "https://claude.ai/oauth/claude-code-client-metadata", redirect_uri: "http://localhost:53682/callback" };
+// An app with only a web page at its address, such as most Micropub apps.
+const WEB_PAGE = { client_id: "https://app.example/", redirect_uri: "https://app.example/callback" };
+const WARNING = "a program on your own computer";
+// What is at these addresses. Anthropic's two are copies of January 1, 2027.
+const documents: Record<string, () => Response> = {
+  [CLAUDE.client_id]: () => Response.json({ client_id: CLAUDE.client_id, client_name: "Claude", redirect_uris: [CLAUDE.redirect_uri] }),
+  [CLAUDE_CODE.client_id]: () =>
+    Response.json({ client_id: CLAUDE_CODE.client_id, client_name: "Claude Code", redirect_uris: ["http://localhost/callback", "http://127.0.0.1/callback"] }),
+  [WEB_PAGE.client_id]: () => new Response("<h1>An app</h1>", { headers: { "content-type": "text/html" } }),
+  "https://down.example/": () => new Response("error", { status: 503 }),
+};
 const ALL = "mcp:webmentions mcp:timeline mcp:pod mcp:post";
 const VERIFIER = "a-code-verifier-of-at-least-43-characters-for-the-test";
 
@@ -34,6 +47,7 @@ beforeAll(async () => {
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     const url = String(input instanceof Request ? input.url : input);
     if (url === access.certsUrl) return access.certs();
+    if (documents[url]) return documents[url]();
     throw new TypeError(`no network in tests: ${url}`);
   });
 });
@@ -51,14 +65,19 @@ async function challenge() {
   return btoa(String.fromCharCode(...digest)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** Starts a sign-in, as the app does, and opens the page that the owner gets. */
-async function open(scope = ALL, resource = MCP) {
+/** The first request of a sign-in. */
+async function start(app = CLAUDE, scope = ALL, resource = MCP) {
   const query = new URLSearchParams({
-    response_type: "code", ...CLAUDE, state: "s", scope, resource, code_challenge: await challenge(), code_challenge_method: "S256",
+    response_type: "code", ...app, state: "s", scope, resource, code_challenge: await challenge(), code_challenge_method: "S256",
   });
-  const start = await send(`${config.auth.authorize}?${query}`);
-  expect(start.status).toBe(302);
-  const url = start.headers.get("location")!;
+  return send(`${config.auth.authorize}?${query}`);
+}
+
+/** Starts a sign-in, as the app does, and opens the page that the owner gets. */
+async function open(scope = ALL, resource = MCP, app = CLAUDE) {
+  const started = await start(app, scope, resource);
+  expect(started.status).toBe(302);
+  const url = started.headers.get("location")!;
   const page = await send(url, { headers });
   return { url, page, html: await page.text() };
 }
@@ -73,15 +92,15 @@ async function press({ url, html }: { url: string; html: string }, grant: string
 }
 
 /** The full sign-in: what the app gets from the token endpoint. */
-async function signIn(grant: string[], scope = ALL) {
-  const submitted = await press(await open(scope), grant);
+async function signIn(grant: string[], scope = ALL, app = CLAUDE) {
+  const submitted = await press(await open(scope, MCP, app), grant);
   expect(submitted.status).toBe(303);
   const approved = await send(submitted.headers.get("location")!);
   const callback = new URL(approved.headers.get("location")!);
-  expect(callback.origin + callback.pathname).toBe(CLAUDE.redirect_uri);
+  expect(callback.origin + callback.pathname).toBe(app.redirect_uri);
   expect(callback.searchParams.get("iss")).toBe("https://dwk.io");
   const body = new URLSearchParams({
-    grant_type: "authorization_code", code: callback.searchParams.get("code")!, ...CLAUDE, code_verifier: VERIFIER, resource: MCP,
+    grant_type: "authorization_code", code: callback.searchParams.get("code")!, ...app, code_verifier: VERIFIER, resource: MCP,
   });
   const res = await send(config.auth.token, { method: "POST", body });
   expect(res.status).toBe(200);
@@ -128,7 +147,7 @@ describe("discovery", () => {
     expect(resource.scopes_supported).toEqual(ALL.split(" "));
 
     const server = (await (await SELF.fetch("https://dwk.io/.well-known/oauth-authorization-server")).json()) as Record<string, unknown>;
-    // Claude uses its own address as the client_id only with the first two.
+    // Claude uses the address of its document as the client_id only with the first two.
     expect(server).toMatchObject({
       client_id_metadata_document_supported: true,
       token_endpoint_auth_methods_supported: ["none"],
@@ -144,7 +163,8 @@ describe("the consent page", () => {
     const { page, html } = await open();
     expect(page.status).toBe(200);
     expect(html).toContain(CLAUDE.client_id);
-    expect(html).toContain(CLAUDE.redirect_uri);
+    expect(html).toContain(`<strong>claude.ai</strong> (${CLAUDE.redirect_uri})`);
+    expect(html).not.toContain(WARNING);
     const boxes = [...html.matchAll(/<input type="checkbox" name="grant" value="([^"]*)"( checked)?>/g)].map(([, name, ticked]) => [name, Boolean(ticked)]);
     expect(boxes).toEqual([["mcp:webmentions", true], ["mcp:timeline", true], ["mcp:pod", false], ["mcp:post", false]]);
   });
@@ -179,6 +199,38 @@ describe("the consent page", () => {
     const { html } = await open("create", "https://dwk.io/micropub");
     expect(html).toContain("Approve sign-in");
     expect(html).not.toContain("checkbox");
+  });
+});
+
+describe("the address of an app", () => {
+  it("can be on the owner's computer for Claude Code, and the page warns about it", async () => {
+    const { html } = await open(ALL, MCP, CLAUDE_CODE);
+    expect(html).toContain(CLAUDE_CODE.client_id);
+    expect(html).toContain("<strong>localhost:53682</strong>");
+    expect(html).toContain(WARNING);
+
+    const { access_token, scope } = await signIn(["mcp:webmentions"], ALL, CLAUDE_CODE);
+    expect(scope).toBe("mcp:webmentions");
+    expect((await rpc("ping", {}, `Bearer ${access_token}`)).status).toBe(200);
+  });
+
+  it("is refused when the app's document does not list it, or cannot be read", async () => {
+    for (const app of [
+      { ...CLAUDE, redirect_uri: "https://claude.ai/other" },
+      { ...CLAUDE, redirect_uri: "http://localhost:53682/callback" },
+      { ...CLAUDE_CODE, redirect_uri: "http://localhost:53682/other" },
+      { ...CLAUDE_CODE, redirect_uri: "http://computer.example/callback" },
+      { client_id: "https://down.example/", redirect_uri: "https://down.example/callback" },
+    ]) {
+      expect((await start(app)).status, `${app.client_id} ${app.redirect_uri}`).toBe(400);
+    }
+  });
+
+  it("stays on the origin of an app that has only a web page", async () => {
+    const { html } = await open("create", "https://dwk.io/micropub", WEB_PAGE);
+    expect(html).toContain("Approve sign-in");
+    expect(html).toContain("<strong>app.example</strong>");
+    expect((await start({ ...WEB_PAGE, redirect_uri: "http://localhost:53682/callback" })).status).toBe(400);
   });
 });
 

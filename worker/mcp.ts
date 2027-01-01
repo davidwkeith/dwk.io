@@ -138,15 +138,3 @@ export async function mcpMetadata(request: Request) {
     { headers: { "access-control-allow-origin": "*" } },
   );
 }
-
-/**
- * Adds to the metadata of the authorization server that an app can use the address of
- * its own metadata document as its `client_id`. Claude and ChatGPT do that, but only
- * when they see this. `@dwk/indieauth` already takes such a `client_id`, as
- * IndieAuth does: the app must get its answer on the same origin.
- */
-export async function withClientIdDocuments(response: Response) {
-  if (!response.ok) return response;
-  const metadata = (await response.json()) as object;
-  return Response.json({ ...metadata, client_id_metadata_document_supported: true });
-}
