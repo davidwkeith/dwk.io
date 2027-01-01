@@ -3,6 +3,7 @@ import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import BaseLayout from './BaseLayout.astro';
 import Webmentions from '../components/Webmentions.astro';
+import { projectCard } from '../data/card';
 import { site } from '../data/site';
 import { schema as globalSchema } from '../data/schema';
 import { projectPlace } from '../data/standard-site';
@@ -30,7 +31,7 @@ const projectUrl = new URL(`/${slug}/`, site.url).toString();
 const formattedDate = date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 ---
 
-<BaseLayout title={title} description={description} schema={mergedSchema} article={projectPlace(slug, date)}>
+<BaseLayout title={title} description={description} schema={mergedSchema} article={projectPlace(slug, date)} image={projectCard(slug, hero)}>
   <article class="h-entry">
     <h2 class="p-name">{title}</h2>
     <ul class="post-metadata">

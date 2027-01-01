@@ -32,7 +32,7 @@ DWK's home page: projects, posts, and a CV, plus the IndieWeb and fediverse endp
 
 1. Astro content collections with `glob` loader for projects (`src/content/` + `src/content.config.ts`)
 2. `.astro` components and pages processed by Astro
-3. Project `hero` images go through `astro:assets` at build time; images in `public/img/` are served as they are
+3. Project `hero` images go through `astro:assets` at build time; images in `public/img/` are served as they are. `src/pages/img/cards/[id].png.ts` makes the link card picture (`og:image`) of each project from its `hero`; a page without one shows the portrait (`src/data/card.ts`)
 4. Post-build: the `src/integrations/postbuild.ts` Astro integration (`astro:build:done` hook, registered last in `astro.config.ts`) adds SHA-384 SRI integrity attributes to local CSS/JS, then signs security.txt with OpenPGP when `GPG_PRIVATE_KEY` is set (env or `.env`)
 
 **Global data** (`src/data/`):
