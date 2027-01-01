@@ -14,7 +14,7 @@ export const cardSize = { width: 1200, height: 630 };
 /** For the pages without a picture of their own. */
 export const defaultCard: CardImage = { src: site.defaultOgImage, width: 420, height: 420 };
 
-/** The card that src/pages/img/cards/[id].png.ts makes from a project's `hero`. */
+/** The card that src/pages/img/cards/[...id].png.ts makes from a project's `hero`. */
 export function projectCard(id: string, hero?: { alt: string }): CardImage | undefined {
   return hero && { src: `/img/cards/${id}.png`, alt: hero.alt, ...cardSize };
 }

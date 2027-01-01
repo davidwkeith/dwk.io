@@ -20,7 +20,7 @@
   "description": "DWK's Cyber Home",
   "type": "module",
   "overrides": {
-    "sharp": "^0.35.5",
+    "sharp": "$sharp",
     "svgo": {
       "css-select": "^7.0.0",
       "css-what": "^8.1.0"
