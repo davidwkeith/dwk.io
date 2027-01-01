@@ -185,7 +185,7 @@ curl https://dwk.io/dav-credentials -H "Authorization: Bearer $OWNER_TOKEN"   # 
 curl -X DELETE "https://dwk.io/dav-credentials?id=<credentialId>" -H "Authorization: Bearer $OWNER_TOKEN"   # end one
 ```
 
-- An app password opens **all** files of the pod, also the private ones, to read and to write. `"modes":["read"]` makes one that only reads, and `"pathPrefix":"/pod/photos"` in `scope` limits it to one folder. It does not open `/pod` itself, and it cannot see or change the access rules (`.acl`).
+- An app password opens **all** files of the pod, also the private ones, to read and to write. `"modes":["read"]` makes one that only reads, and `"pathPrefix":"/pod/photos"` in `scope` limits it to one folder. It does not open `/pod` itself. It cannot open or edit the access rules (`.acl`), but when it deletes a file, the rules of that file go too. A file that is deleted and written again gets the rules of its folder, so do not keep a private file in a public folder.
 - A file from Finder gets the access rules of its folder. So it is private, unless the owner made that folder public. An app that the owner approved for the pod (a Solid app, or an AI app with `mcp:pod`) can read it too.
 - Until January 2027, `/dav` was a pod of its own, under the name `https://dwk.io/dav`. It had no files. The object is still stored, and nothing shows it. Its app passwords do not open `/dav` now.
 
