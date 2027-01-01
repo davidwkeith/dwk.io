@@ -69,6 +69,26 @@ If one of them changes, the article gets a second record. So in step 3:
 4. Only then connect the Bluesky account in Anglesite, and publish. Its setting **Publish posts to the
    Atmosphere** is on from the start, so a publish before that would give two writers.
 
+### The MCP server
+
+`worker/mcp.ts` stores nothing of its own. The tools read the same D1 database and the same pod object as
+the endpoints, so the move loses no data. To keep the server after step 2, the template needs these parts:
+
+- **The mount and the tools.** `createMcp` at `/mcp`, with the tools of the packages that the site
+  has. The template's pod is at the site's root, so its tool needs no change to the paths.
+- **The RFC 9728 document** at `/.well-known/oauth-protected-resource/mcp`, with the template's issuer.
+- **Bearer tokens** for the `mcp:*` scopes. The template accepts only DPoP tokens, and the
+  [MCP specification](https://modelcontextprotocol.io/specification/latest/basic/authorization#access-token-usage)
+  has only Bearer tokens. This is the same gap that blocks Micropub and Microsub below. Keep the
+  exact check of `aud`.
+- **`client_id_metadata_document_supported`** in the metadata of the authorization server. Without it,
+  [Claude asks for dynamic registration](https://claude.com/docs/connectors/building/authentication#dcr-and-cimd-details),
+  which `@dwk/indieauth` does not have.
+- **The consent page with one box for each scope**, in the template's page that asks for the owner's
+  password.
+
+If the template does not have them at step 2, `/mcp` stops, and nothing else does.
+
 ## What each endpoint becomes
 
 | Now | In the template | Result |
@@ -82,6 +102,7 @@ If one of them changes, the article gets a second record. So in step 3:
 | `/auth/introspect` | None | Removed |
 | `/micropub`, `/media` | The same, but it accepts only DPoP tokens | **Blocks the move** for apps such as Quill, which use Bearer tokens |
 | `/microsub` | The same, but only DPoP tokens. It polls each hour, not each 15 minutes | As for Micropub |
+| `/mcp` and its document under `/.well-known` (AI apps) | None | Removed, unless the template gets it: see [The MCP server](#the-mcp-server). Apps must sign in again in both cases |
 | `/webmention` | The same. No limit for each address | Received webmentions are the same data |
 | `/websub` | The same | The topics change |
 | `/api/v1`, `/api/v2`, `/oauth/*` (Mastodon apps) | None. The app's catalog lists it, but the template has no code for it | **Blocks the move**: Mastodon apps would stop |
