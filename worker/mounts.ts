@@ -29,6 +29,8 @@ import * as config from "./config";
 import type { Ctx, Env } from "./env";
 import { withPostPages } from "./fediverse-posts";
 import { handleLogin } from "./login";
+import { mcpMetadata, mcpServer, withClientIdDocuments } from "./mcp";
+import { MCP_METADATA, MCP_RESOURCE } from "./mcp-access";
 import { adminInit, isOwner, webmentionSend } from "./owner";
 import { withSiteLook } from "./sign-in-look";
 import { serveSite } from "./site";
@@ -179,9 +181,18 @@ export const mounts: readonly Mount[] = [
   {
     name: "@dwk/indieauth",
     matches: exact("/.well-known/oauth-authorization-server", authPath(auth.authorize), authPath(auth.token), authPath(auth.revocation), authPath(auth.introspection)),
-    create: (env) => createIndieAuth(config.indieauth(env)),
+    create: (env) => {
+      const handler = createIndieAuth(config.indieauth(env));
+      return async (request, env, ctx) => {
+        const response = await handler(request, env, ctx);
+        return new URL(request.url).pathname === "/.well-known/oauth-authorization-server" ? withClientIdDocuments(response) : response;
+      };
+    },
     requires: SIGNING,
   },
+  // AI apps. The document says where they sign in, and is there without a token.
+  { name: "@dwk/mcp (metadata)", matches: exact(authPath(MCP_METADATA)), create: () => mcpMetadata },
+  { name: "@dwk/mcp", matches: exact(authPath(MCP_RESOURCE)), create: (env) => mcpServer(env, siteFetch(env)), requires: SIGNING },
   {
     // Follow an account from another fediverse site. The page itself is on the
     // login path, behind Cloudflare Access (see `config.remoteInteraction`).

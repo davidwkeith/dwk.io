@@ -21,6 +21,7 @@ import type { WebSubConfig } from "@dwk/websub";
 import { schema } from "../src/data/schema";
 import { homeUrl, site } from "../src/data/site";
 import type { Env } from "./env";
+import { mcpScopeNames } from "./mcp-access";
 import { generatePostUrl } from "./posts";
 import { isSignedIn, notAuthorized, signLoginRequest, verifyConsent, type GrantRequest } from "./login";
 import { hasBearer, isOwner } from "./owner";
@@ -124,11 +125,11 @@ export const hostMeta: HostMetaConfig = { webfingerUrl: `${site.url}/.well-known
 // ---------------------------------------------------------------------------
 // Identity
 
-/** Scopes the IndieAuth server issues: Micropub's plus Microsub's. */
-const scopesSupported = ["profile", "email", "create", "update", "delete", "media", "read", "follow", "mute", "block", "channels"];
+/** Scopes the IndieAuth server issues: Micropub's, Microsub's, and those of the MCP server. */
+const scopesSupported = ["profile", "email", "create", "update", "delete", "media", "read", "follow", "mute", "block", "channels", ...mcpScopeNames];
 
 /**
- * Most Micropub and Microsub clients can't do DPoP, so a token request without
+ * Most Micropub and Microsub clients, and all MCP ones, can't do DPoP, so a token request without
  * a proof gets an unbound Bearer token, carrying only these resource scopes;
  * one with a proof is still DPoP-bound. Clients like Quill never refresh, so
  * tokens live 30 days (revocable at /auth/revocation; the Bearer lifetime may

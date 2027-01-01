@@ -4,6 +4,7 @@
 // Access authenticates the owner, and an approval redirects back to the
 // authorization endpoint with a short-lived signed consent token.
 import type { AuthorizationRequest } from "@dwk/indieauth";
+import { isMcpRequest, MCP_SCOPES, requestedMcpScopes } from "./mcp-access";
 
 export interface LoginEnv {
   /** Signs consent and form tokens, domain-separated from access tokens. */
@@ -218,6 +219,39 @@ function page(title: string, body: string, status: number, formAction: string) {
 }
 
 /**
+ * The consent page for an AI app that wants to use the MCP server. The owner ticks
+ * what the app gets, so that reading and publishing are separate decisions.
+ */
+function mcpPage(req: GrantRequest, email: string, hiddenFields: string) {
+  const requested = requestedMcpScopes(req);
+  if (!requested.length) {
+    return page("Nothing to approve", "<h1>Nothing to approve</h1><p>The app asked for no access that this site can give.</p>", 400, "'none'");
+  }
+  const boxes = requested.map((name) => {
+    const { label, note, ticked } = MCP_SCOPES[name];
+    return `<p><label><input type="checkbox" name="grant" value="${name}"${ticked ? " checked" : ""}> <strong>${escapeHtml(label)}.</strong> ${escapeHtml(note)}</label></p>`;
+  });
+  return page(
+    "Approve an AI app",
+    `<h1>Approve an AI app</h1>
+<p><strong>${escapeHtml(req.clientId)}</strong> wants to use this site for you.</p>
+<form method="post">
+${hiddenFields}
+<fieldset><legend>It can:</legend>
+${boxes.join("\n")}
+</fieldset>
+<p>Webmentions, feeds and files can hold text from other people, and such a text can try to give the app instructions. Let an app publish only if it asks you before each post.</p>
+<p>The access ends after 30 days. You'll be sent back to ${escapeHtml(req.redirectUri)}</p>
+<p>Signed in through Cloudflare Access as ${escapeHtml(email)}.</p>
+<button name="action" value="approve">Approve</button>
+<button name="action" value="deny">Deny</button>
+</form>`,
+    200,
+    formActionFor(req.redirectUri),
+  );
+}
+
+/**
  * `GET /auth/login` renders the consent page; `POST /auth/login` approves or
  * denies. Both require a valid Access JWT for the owner's email.
  */
@@ -245,6 +279,9 @@ export async function handleLogin(request: Request, env: LoginEnv, owner: Owner,
     }
     const { flow, req } = login;
     const formToken = await signToken(env.TOKEN_SIGNING_KEY, "dwk-login-form", [query]);
+    const hiddenFields = `<input type="hidden" name="query" value="${escapeHtml(query)}">
+<input type="hidden" name="form_token" value="${escapeHtml(formToken)}">`;
+    if (isMcpRequest(req)) return mcpPage(req, email, hiddenFields);
     const scopes = req.scopes.length
       ? `<ul>${req.scopes.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ul>`
       : "<p>No scopes: sign-in only.</p>";
@@ -259,8 +296,7 @@ export async function handleLogin(request: Request, env: LoginEnv, owner: Owner,
 <p>You'll be sent back to ${escapeHtml(req.redirectUri)}</p>
 <p>Signed in through Cloudflare Access as ${escapeHtml(email)}.</p>
 <form method="post">
-<input type="hidden" name="query" value="${escapeHtml(query)}">
-<input type="hidden" name="form_token" value="${escapeHtml(formToken)}">
+${hiddenFields}
 <button name="action" value="approve">Approve</button>
 <button name="action" value="deny">Deny</button>
 </form>`,
@@ -288,8 +324,18 @@ export async function handleLogin(request: Request, env: LoginEnv, owner: Owner,
     return Response.redirect(denied.toString(), 303);
   }
 
+  // The token gets what the owner ticked, and never more than the app asked for.
+  if (isMcpRequest(req)) {
+    const ticked = form.getAll("grant");
+    const granted = requestedMcpScopes(req).filter((name) => ticked.includes(name));
+    if (!granted.length) {
+      return page("Nothing is ticked", "<h1>Nothing is ticked</h1><p>Go back, and tick what the app can do, or press Deny.</p>", 400, "'none'");
+    }
+    params.set("scope", granted.join(" "));
+  }
+
   params.delete("login");
   params.delete("flow");
-  params.set("consent", await signConsent(env, req, flow));
+  params.set("consent", await signConsent(env, requestFromQuery(params, flow), flow));
   return Response.redirect(`${authorizeUrls[flow]}?${params}`, 303);
 }
